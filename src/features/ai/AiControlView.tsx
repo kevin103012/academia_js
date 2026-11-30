@@ -58,6 +58,8 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve())
   const [storageError, setStorageError] = useState('')
   const [layerIndex, setLayerIndex] = useState(0)
+  const [neuronIndex, setNeuronIndex] = useState(0)
+  const [animationSpeed, setAnimationSpeed] = useState<0.5 | 1 | 2>(1)
   const [singleEpoch, setSingleEpoch] = useState(false)
 
   useEffect(() => {
@@ -97,12 +99,21 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
 
   useEffect(() => {
     if (!loaded || state.status !== 'training') return
+    const activeLayer = trainingLayers[layerIndex]
+    const activeLayerNodes = state.neurons.filter((node) => node.layer === activeLayer)
+    const lastNeuronInLayer = Math.max(0, activeLayerNodes.length - 1)
     const timer = window.setTimeout(() => {
+      if (neuronIndex < lastNeuronInLayer) {
+        setNeuronIndex(neuronIndex + 1)
+        return
+      }
       if (layerIndex < trainingLayers.length - 1) {
         setLayerIndex(layerIndex + 1)
+        setNeuronIndex(0)
         return
       }
       setLayerIndex(0)
+      setNeuronIndex(0)
       shouldPersistRef.current = true
       setState((current) => {
         if (current.status !== 'training') return current
@@ -120,9 +131,9 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
           history: [...current.history, metric],
         }
       })
-    }, 280)
+    }, Math.round(420 / animationSpeed))
     return () => window.clearTimeout(timer)
-  }, [loaded, state.status, layerIndex, singleEpoch])
+  }, [animationSpeed, loaded, neuronIndex, state.neurons, state.status, layerIndex, singleEpoch])
 
   function updateState(updater: (current: AiControlState) => AiControlState) {
     shouldPersistRef.current = true
@@ -148,10 +159,12 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
       }
     })
     setLayerIndex(0)
+    setNeuronIndex(0)
   }
 
   function handleChangeSource(trainingSource?: AiTrainingSource) {
     setLayerIndex(0)
+    setNeuronIndex(0)
     updateState((current) => ({ ...current, trainingSource, currentEpoch: 0, history: [], status: 'idle' }))
   }
 
@@ -224,12 +237,14 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
 
   function handleStepEpoch() {
     setLayerIndex(0)
+    setNeuronIndex(0)
     setSingleEpoch(true)
     updateState((current) => ({ ...current, status: 'training' }))
   }
 
   function handleResetTraining() {
     setLayerIndex(0)
+    setNeuronIndex(0)
     const fresh = createInitialAiState()
     updateState((current) => ({
       ...current,
@@ -286,6 +301,7 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
 
   function handleLoadInTrainer(model: AiTrainedModel) {
     setLayerIndex(0)
+    setNeuronIndex(0)
     updateState((current) => ({
       ...current,
       selectedDomain: model.domain,
@@ -378,9 +394,12 @@ export function AiControlView({ section, onNavigateSection, commit, notify }: Ai
       {storageError && <p className="p-warning" role="alert">{storageError}</p>}
 
       {section === 'ai-neural' && (
-        <NeuralTrainingSubmodule
-          state={state}
-          activeLayer={state.status === 'training' ? trainingLayers[layerIndex] : undefined}
+              <NeuralTrainingSubmodule
+                state={state}
+                activeLayer={state.status === 'training' ? trainingLayers[layerIndex] : undefined}
+                activeNeuronId={state.status === 'training' ? state.neurons.filter((node) => node.layer === trainingLayers[layerIndex])[neuronIndex]?.id : undefined}
+                animationSpeed={animationSpeed}
+                onChangeAnimationSpeed={setAnimationSpeed}
           onChangeSource={handleChangeSource}
           onChangeOutputFormat={handleChangeOutputFormat}
           onChangeDomain={handleChangeDomain}

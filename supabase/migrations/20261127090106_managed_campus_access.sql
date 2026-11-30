@@ -79,7 +79,12 @@ declare campus_tables text[] := array[
 ];
 declare table_name text;
 begin
-  for entry in select tablename,policyname from pg_policies where schemaname='public' and tablename=any(campus_tables)
+  for entry in select tablename,policyname from pg_policies
+    where schemaname='public'
+      and tablename in ('profiles','access_requests','custom_themes','academic_periods','courses','course_schedules',
+        'course_lessons','course_enrollments','course_attendance','course_activities','activity_submissions',
+        'ai_models','ai_guardrails','tutor_sessions','tutor_messages','community_groups','community_memberships',
+        'community_messages','direct_threads','direct_messages','calendar_events','notices','audit_logs')
   loop execute format('drop policy %I on public.%I',entry.policyname,entry.tablename); end loop;
   foreach table_name in array campus_tables loop
     execute format('revoke all on public.%I from public, anon, authenticated',table_name);
@@ -163,7 +168,7 @@ create policy theme_read on public.custom_themes for select to authenticated usi
 create policy theme_edit on public.custom_themes for all to authenticated
   using ((select campus_private.staff())) with check ((select campus_private.staff()));
 create policy model_read on public.ai_models for select to authenticated using (
-  (select campus_private.admin()) or (is_active and (select campus_private.role())=any(allowed_roles))
+  (select campus_private.admin()) or (is_active and allowed_roles ? (select campus_private.role()))
 );
 create policy model_edit on public.ai_models for all to authenticated
   using ((select campus_private.admin())) with check ((select campus_private.admin()));
