@@ -855,3 +855,10 @@
 
 .p-nav-badge { margin-left: auto; min-width: 22px; justify-content: center; background: var(--accent-soft); color: var(--accent-soft-ink); }
 .p-nav-badge .p-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Contador amarillo de incidencias y urgentes ---------- */
+.p-count-warn { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 22px; padding: 3px 7px; border-radius: 9999px; background: #f5b83b; color: #201600; font-size: .76rem; line-height: 1.25; font-weight: 700; }
+.p-nav .p-count-warn { margin-left: auto; }
+.p-nav .p-nav-badge ~ .p-count-warn { margin-left: 0; }
+.p-inbox-list .p-count-warn { justify-self: start; }
+.p-mail .comm-chat-layout { min-height: calc(100dvh - 210px); }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Inbox, Plus, RefreshCw, Send } from 'lucide-react'
+import { markThreadSeen, onInboxChanged, unseenInThread } from '../../services/community/inboxSeen'
 import { messagingService, messagingSyncEnabled, type Thread, type ThreadKind, type ThreadStatus } from '../../services/community/messagingService'
 import type { DemoUser } from '../../types/auth'
 import type { Workspace } from '../../types/workspace'
@@ -26,7 +27,7 @@ export function MessagingView({ user, workspace }: { user: DemoUser; workspace: 
   const thread = threads.find((item) => item.id === selected)
   const course = workspace.courses.find((item) => item.id === thread?.courseId)
   const canReview = user.role === 'admin' || user.role === 'coordinator'
-  const canContact = user.role !== 'teacher' && courses.length > 0
+  const canContact = canReview && courses.length > 0
   const canReport = courses.length > 0 && user.role !== 'coordinator' && user.role !== 'admin'
 
   useEffect(() => {
@@ -36,6 +37,22 @@ export function MessagingView({ user, workspace }: { user: DemoUser; workspace: 
     }).catch((cause) => { if (active) setError(cause.message) })
     return () => { active = false }
   }, [user])
+
+  useEffect(() => {
+    let active = true
+    const stop = onInboxChanged(() => {
+      messagingService.list(user).then((items) => {
+        if (active && !busy.current) setThreads(items)
+      }).catch(() => {
+        // Se conserva lo que ya se ve.
+      })
+    })
+    return () => { active = false; stop() }
+  }, [user])
+
+  useEffect(() => {
+    if (thread) markThreadSeen(thread, user.id)
+  }, [thread, user.id])
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
@@ -83,7 +100,10 @@ export function MessagingView({ user, workspace }: { user: DemoUser; workspace: 
 
   return <section className="p-messaging" aria-labelledby="inbox-heading">
     <header className="p-section-heading">
-      <div><h1 id="inbox-heading">Mensajería</h1><p>Consultas de curso e incidencias académicas.</p></div>
+      <div>
+        <h1 id="inbox-heading">{canReview ? 'Mensajería' : 'Incidencias y urgentes'}</h1>
+        <p>{canReview ? 'Consultas de curso e incidencias académicas.' : 'Reportes de tus cursos a Coordinación y mensajes urgentes a Administración.'}</p>
+      </div>
       <div className="p-actions-row">
         <button type="button" className="p-button" onClick={() => void run(async () => {})} disabled={working}>
           <RefreshCw size={15} aria-hidden="true" /> Actualizar
@@ -130,6 +150,9 @@ export function MessagingView({ user, workspace }: { user: DemoUser; workspace: 
         {threads.map((item) => <button type="button" key={item.id} aria-current={item.id === selected ? 'true' : undefined}
           onClick={() => { setSelected(item.id); setResponse(''); setDraft(undefined) }} disabled={working}>
           <strong>{item.subject}</strong><small>{kinds[item.kind]} · {item.kind === 'course_inquiry' ? timestamp.format(new Date(item.updatedAt)) : statusLabels[item.status]}</small>
+          {item.id !== selected && unseenInThread(item, user.id) > 0 && <span className="p-count-warn">
+            {unseenInThread(item, user.id)}<span className="p-sr-only"> sin leer</span>
+          </span>}
         </button>)}
         {threads.length === 0 && <p className="p-meta">Aún no hay conversaciones.</p>}
       </div>
