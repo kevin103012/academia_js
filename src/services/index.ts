@@ -17,3 +17,7 @@ export {
   type LearningService,
 } from './learning/learningService'
 export { getActiveModelsForRole, tutorService, type TutorService } from './tutor/tutorService'
+export { listContacts, maxMessageChars, messagingService, onMessagesChanged, type MessagingService } from './messaging/messagingService'
+export { fetchRemoteContacts } from './messaging/messagingService'
+export { listGroups } from './messaging/messagingGroups'
+export { checkGroupSend, groupLimits, groupSendTimes, MessageRuleError } from './messaging/messagingRules'
