@@ -25,6 +25,7 @@ import { dateKey, formatDate } from '../../utils/date'
 import { teachesCourse } from '../../utils/campusAccess'
 import { CourseAssessment, type Attempt } from './CourseAssessment'
 import { CourseAttendancePanel } from './CourseAttendancePanel'
+import { CourseAttendance } from '../management/CourseAttendance'
 import { CourseTeacherEditor } from './CourseTeacherEditor'
 import { LessonVideoStage } from './LessonVideoStage'
 import { LessonWorkbench } from './LessonWorkbench'
@@ -209,7 +210,7 @@ export function CourseDetail({
       </header>
 
       {section === 'editor' && canEditContent ? (
-        <CourseTeacherEditor
+        <><CourseTeacherEditor
           course={course}
           material={material}
           commit={commit}
@@ -220,10 +221,10 @@ export function CourseDetail({
             }
           }}
           notify={notify}
-        />
+        /></>
       ) : section === 'attendance' && workspace && user && commit ? (
         <div className="learn-panel">
-          <CourseAttendancePanel course={course} user={user} workspace={workspace} commit={commit} notify={notify} />
+          {canEditContent ? (<CourseAttendance course={course} workspace={workspace} commit={commit} onBack={onBack} />) : (<CourseAttendancePanel course={course} user={user} workspace={workspace} commit={commit} notify={notify} />)}
         </div>
       ) : section === 'lesson' ? (
         <div className="l-lesson-stack">
