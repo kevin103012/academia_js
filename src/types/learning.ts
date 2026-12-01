@@ -10,10 +10,19 @@ export type LearningProgress = Record<string, LearningEntry>
 
 export type LessonLabKind = 'circuit' | 'matrix' | 'architecture'
 
+export type ContentBlock =
+  | { id: string; kind: 'theory'; title?: string; text: string }
+  | { id: string; kind: 'video'; title: string; url: string }
+  | { id: string; kind: 'choice'; prompt: string; options: string[]; answer: number; explanation?: string }
+  | { id: string; kind: 'text'; prompt: string }
+
+export type ContentBlockKind = ContentBlock['kind']
+
 export type LessonSublesson = {
   id: string
   title: string
   content: string
+  blocks?: ContentBlock[]
 }
 
 export type LessonExerciseCheck = {
@@ -41,6 +50,7 @@ export type Lesson = {
   labKind?: LessonLabKind
   labGoal?: string
   labHint?: string
+  blocks?: ContentBlock[]
 }
 
 export type Question = {

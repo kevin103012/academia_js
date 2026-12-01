@@ -17,6 +17,8 @@ import {
 import { dateKey, formatDate } from '../../utils/date'
 import { createId } from '../../utils/id'
 import { initials } from '../../utils/text'
+import { readClassTime } from '../../utils/attendance'
+import { ClassTimeFields } from './ClassTimeFields'
 
 interface ManageViewProps {
   user: DemoUser
@@ -109,6 +111,11 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
       return
     }
     if (!name || !group || !description) return
+    const classTime = readClassTime(data)
+    if ('error' in classTime) {
+      notify?.(classTime.error)
+      return
+    }
 
     const next: Course = {
       id: course?.id ?? createId(),
@@ -127,10 +134,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
         String(data.get('evaluationMethod') ?? '').trim() ||
         course?.evaluationMethod ||
         'Continua: Laboratorios + Proyecto + Examen',
-      scheduleSummary:
-        String(data.get('scheduleSummary') ?? '').trim() ||
-        course?.scheduleSummary ||
-        'Mar y Jue · 09:00 - 11:15',
+      scheduleSummary: classTime.summary,
       nextEvaluationDate,
     }
     commit(`${course ? 'Actualizó' : 'Creó'} el curso «${name}»`, (current) => ({
@@ -349,6 +353,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                     <input id="course-eval-date" type="date" name="nextEvaluationDate" defaultValue={course?.nextEvaluationDate ?? dateKey()} />
                   </label>
                 </div>
+                <ClassTimeFields summary={course?.scheduleSummary} />
                 <div className="p-form-grid-3">
                   <label htmlFor="course-duration">
                     Duración (semanas)
@@ -360,10 +365,6 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                       name="durationWeeks"
                       defaultValue={course?.durationWeeks ?? 16}
                     />
-                  </label>
-                  <label htmlFor="course-schedule">
-                    Horario de clases
-                    <input id="course-schedule" name="scheduleSummary" defaultValue={course?.scheduleSummary ?? 'Mar y Jue · 09:00 - 11:15'} />
                   </label>
                   <label htmlFor="course-eval-method">
                     Método de evaluación sugerido

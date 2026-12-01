@@ -5,6 +5,8 @@ import { env } from '../../../config/env'
 import { LoadingMark } from '../../../components/ui/LoadingMark'
 import { SparksEmblem } from '../../../components/ui/SparksLogo'
 import { useAuth } from '../../../hooks/useAuth'
+import { useInboxUnread } from '../../../hooks/useInboxUnread'
+import { useUnreadMessages } from '../../../hooks/useUnreadMessages'
 import { useWorkspace } from '../../../hooks/useWorkspace'
 import { paths } from '../../../routes/paths'
 import type { LearningEntry } from '../../../types/learning'
@@ -15,7 +17,7 @@ import { AiControlView } from '../../ai/AiControlView'
 import { CalendarView } from '../../community/CalendarView'
 import { CommunityView } from '../../community/CommunityView'
 import { NoticesView } from '../../community/NoticesView'
-import { MessagingView } from '../../community/MessagingView'
+import { MessagesPage } from '../../messages/MessagesPage'
 import Learning from '../../learning/Learning'
 import { ManageView } from '../../management/ManageView'
 import { ReportsView } from '../../management/ReportsView'
@@ -43,6 +45,8 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ 'ai-group': true, 'community-group': true })
   const mainRef = useRef<HTMLElement>(null)
   const menuRef = useRef<HTMLButtonElement>(null)
+  const unreadMessages = useUnreadMessages(user?.id)
+  const unreadInbox = useInboxUnread(user)
 
   useEffect(() => {
     if (!notice) return
@@ -168,7 +172,7 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
     activities: <ActivityView {...sharedProps} />,
     calendar: <CalendarView {...sharedProps} />,
     notices: <NoticesView {...sharedProps} />,
-    messages: <MessagingView user={user} workspace={workspace} />,
+    messages: <MessagesPage user={user} workspace={workspace} inboxUnread={unreadInbox} />,
     manage: <ManageView {...sharedProps} notify={(message) => onNotify(message)} />,
     'ai-neural': renderAiSection('ai-neural'),
     'ai-trained': renderAiSection('ai-trained'),
@@ -207,6 +211,8 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
                 >
                   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                   <span>{t.nav[id] ?? label}</span>
+                  {id === 'messages' && unreadMessages > 0 && <span className="p-badge tone-soft-accent p-nav-badge">{unreadMessages > 99 ? '99+' : unreadMessages}<span className="p-sr-only"> mensajes sin leer</span></span>}
+                  {id === 'messages' && unreadInbox > 0 && <span className="p-count-warn">{unreadInbox > 99 ? '99+' : unreadInbox}<span className="p-sr-only"> sin leer en incidencias y urgentes</span></span>}
                 </button>
               )
             }
