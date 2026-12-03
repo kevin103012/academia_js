@@ -35,6 +35,11 @@ export function CommunityView({ user, workspace, section, onNavigateSection, not
   const eligibleCourses = workspace.courses.filter((course) => isManagement || teachesCourse(user, course))
   const selectedCourse = workspace.courses.find((course) => course.id === linkedCourse)
   const existing = draft !== 'new' ? draft : undefined
+  const coursesRef = useRef(workspace.courses)
+  coursesRef.current = workspace.courses
+  const teachingKey = user.role === 'teacher'
+    ? [user.id, ...workspace.courses.filter((course) => teachesCourse(user, course)).map((course) => [course.id, course.period, course.group].join(':'))].join('|')
+    : ''
 
   useEffect(() => {
     let active = true
@@ -45,6 +50,16 @@ export function CommunityView({ user, workspace, section, onNavigateSection, not
     const timer = section === 'community-mine' ? window.setInterval(load, 12000) : undefined
     return () => { active = false; window.clearInterval(timer) }
   }, [user, section])
+
+  // El docente queda en el grupo de cada uno de sus cursos; si el grupo no existe, se crea solo.
+  useEffect(() => {
+    if (!teachingKey) return
+    let active = true
+    communityService.syncTeacherGroups(user, coursesRef.current).then(async (changed) => {
+      if (changed && active && !busy.current) setState(await communityService.load(user))
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [user, teachingKey])
 
   useEffect(() => {
     if (!isManagement || !draft) return
@@ -127,6 +142,17 @@ export function CommunityView({ user, workspace, section, onNavigateSection, not
     })
   }
 
+  function leaveGroup(id: string) {
+    const group = state?.groups.find((item) => item.id === id)
+    const ownCourse = group?.groupKind === 'course' && user.role === 'teacher'
+      && (group.assignedTeacherId === user.id || workspace.courses.some((course) => course.id === group.courseId && teachesCourse(user, course)))
+    if (ownCourse) {
+      notify('Eres docente de este curso, así que siempre formas parte de su grupo.')
+      return
+    }
+    void run(() => communityService.setMembership(user, id, false))
+  }
+
   const groups = state?.groups ?? []
   const discover = section === 'community-discover'
   return <section className="comm-root" aria-labelledby="comm-page-heading">
@@ -198,7 +224,7 @@ export function CommunityView({ user, workspace, section, onNavigateSection, not
         }
       } : undefined}
       onJoinGroup={(id) => void run(() => communityService.setMembership(user, id, true))}
-      onLeaveGroup={(id) => void run(() => communityService.setMembership(user, id, false))}
+      onLeaveGroup={leaveGroup}
       onOpenChat={(id) => { selectGroup(id); onNavigateSection('community-mine') }}
     />}
     {state && !discover && <MyCommunitiesSubmodule
@@ -218,7 +244,7 @@ export function CommunityView({ user, workspace, section, onNavigateSection, not
           })
         })
       }}
-      onLeaveGroup={(id) => void run(() => communityService.setMembership(user, id, false))}
+      onLeaveGroup={leaveGroup}
       onOpenDiscover={() => onNavigateSection('community-discover')}
     />}
   </section>

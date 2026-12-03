@@ -48,6 +48,9 @@ interface Conversation {
 
 const groupKey = (groupId: string) => `group:${groupId}`
 const groupLabelFallback = 'Grupo'
+/** Destino especial: mensaje privado a varias personas marcadas. */
+const multiKey = 'multi:new'
+const maxPeople = 20
 const sendFailed =
   'No se pudo enviar (el almacenamiento del navegador puede estar lleno). Tu mensaje y tus archivos se conservan para que lo intentes de nuevo.'
 const wideRule = 'No puedes enviar archivos a tus compañeros de curso; quita los adjuntos.'
@@ -86,6 +89,9 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
   // Sin destino elegido se muestra el mensaje nuevo con su buscador.
   const [selectedId, setSelectedId] = useState<string>()
   const [focusRequest, setFocusRequest] = useState(0)
+  // Personas marcadas para un mensaje a varias a la vez, y aviso del último envío.
+  const [picked, setPicked] = useState<MessageContact[]>([])
+  const [sentNote, setSentNote] = useState<string>()
   // Un borrador y unos adjuntos por destino, para no enviar algo a quien no corresponde.
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [pending, setPending] = useState<Record<string, MessageAttachment[]>>({})
@@ -151,9 +157,10 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
   const conversation = conversations.find((item) => item.id === selectedId)
   const contact = contacts.find((item) => item.id === selectedId)
   const group: MessageGroup | undefined = groups.find((item) => groupKey(item.id) === selectedId)
-  const activeName = contact?.name ?? group?.label ?? conversation?.name
+  const isMulti = selectedId === multiKey && picked.length > 0
+  const activeName = isMulti ? `${picked.length} personas` : contact?.name ?? group?.label ?? conversation?.name
   const activeId = activeName ? selectedId : undefined
-  const canWrite = Boolean(contact ?? group)
+  const canWrite = Boolean(contact ?? group) || isMulti
   const thread = conversation?.history ?? []
   const unreadInThread = conversation?.unread ?? 0
   const draft = activeId ? drafts[activeId] ?? '' : ''
@@ -166,8 +173,10 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
   const sentTimes = groupSendTimes(messages, user.id)
   const groupBlock = group ? checkGroupSend({ role, group, text: '', sentTimes, now }) : undefined
   const groupDraftCheck = group ? checkGroupSend({ role, group, text: draft, attachments: files, sentTimes, now }) : undefined
-  const attachmentsDisabled = Boolean(group && role === 'student' && group.kind === 'course-classmates')
-  const maxChars = group ? (role === 'student' ? 500 : 4000) : undefined
+  // Un alumno que escribe a varios compañeros a la vez sigue las mismas reglas que un envío grupal.
+  const multiWide = isMulti && role === 'student' && picked.some((person) => person.role === 'student')
+  const attachmentsDisabled = Boolean(group && role === 'student' && group.kind === 'course-classmates') || multiWide
+  const maxChars = group ? (role === 'student' ? 500 : 4000) : multiWide ? 500 : undefined
   const blockedReason = groupBlock && !groupBlock.ok ? groupBlock.reason : undefined
   const draftIssue = groupDraftCheck && !groupDraftCheck.ok && !blockedReason ? groupDraftCheck.reason : undefined
   const canSend = canWrite && !blockedReason && !draftIssue && (Boolean(draft.trim()) || files.length > 0) && !sending && !reading
@@ -303,7 +312,34 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
     setSending(true)
     setNotice(undefined)
     try {
-      if (contact) {
+      if (isMulti) {
+        const done: DirectMessage[] = []
+        try {
+          for (const person of picked) {
+            done.push(
+              await messagingService.send({
+                senderId: user.id,
+                senderName: user.name,
+                recipientId: person.id,
+                recipientName: person.name,
+                text,
+                attachments,
+              }),
+            )
+          }
+        } catch (error) {
+          // Los que ya recibieron el mensaje salen de la lista para no enviarlo dos veces al reintentar.
+          if (done.length) {
+            setMessages((current) => [...current.filter((item) => !done.some((sent) => sent.id === item.id)), ...done])
+            setPicked((current) => current.filter((person) => !done.some((sent) => sent.recipientId === person.id)))
+          }
+          throw error
+        }
+        setMessages((current) => [...current.filter((item) => !done.some((sent) => sent.id === item.id)), ...done])
+        setSentNote(`Mensaje enviado en privado a ${done.length} personas. Cada una te responde solo a ti.`)
+        setPicked([])
+        setSelectedId(undefined)
+      } else if (contact) {
         const sent = await messagingService.send({
           senderId: user.id,
           senderName: user.name,
@@ -370,7 +406,7 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
     <header className="p-section-heading">
       <div>
         <h1 id="messages-heading">Mensajes</h1>
-        <p>Escribe en privado a {user.role === 'teacher' ? 'los alumnos' : 'docentes y alumnos'} de tus cursos, o a un grupo de ellos.</p>
+        <p>Escribe en privado a {user.role === 'teacher' ? 'los alumnos' : 'docentes y alumnos'} de tus cursos, a varios a la vez o a un grupo.</p>
       </div>
     </header>
   )
@@ -489,9 +525,16 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
               <header className="comm-room-header">
                 <div>
                   <h2>{activeName}</h2>
+                  {isMulti && (
+                    <button type="button" className="p-button p-button-short" onClick={() => setSelectedId(undefined)}>
+                      Cambiar destinatarios
+                    </button>
+                  )}
                   <div className="comm-room-sub">
                     <span>
-                      {contact
+                      {isMulti
+                        ? `${picked.map((person) => person.name).join(', ')}. Cada persona lo recibe en privado y te responde solo a ti.`
+                        : contact
                         ? `${roleLabels[contact.role]} · ${contact.courseNames.join(' · ')}`
                         : group
                           ? `${group.description}. Cada persona lo recibe en privado y te responde solo a ti.`
@@ -575,12 +618,31 @@ export function MessagesView({ user, workspace }: MessagesViewProps) {
               <header className="comm-room-header">
                 <h2>Mensaje nuevo</h2>
               </header>
+              {sentNote && (
+                <p className="comm-recipient-empty comm-sent-note" role="status">
+                  {sentNote}
+                </p>
+              )}
               <RecipientSearch
                 contacts={contacts}
                 groups={groups}
                 focusRequest={focusRequest}
-                onSelect={(person) => setSelectedId(person.id)}
-                onSelectGroup={(target) => setSelectedId(groupKey(target.id))}
+                initialSelected={picked.map((person) => person.id)}
+                maxPeople={maxPeople}
+                onSelect={(person) => {
+                  setPicked([])
+                  setSentNote(undefined)
+                  setSelectedId(person.id)
+                }}
+                onSelectMany={(people) => {
+                  setPicked(people)
+                  setSentNote(undefined)
+                  setSelectedId(multiKey)
+                }}
+                onSelectGroup={(target) => {
+                  setSentNote(undefined)
+                  setSelectedId(groupKey(target.id))
+                }}
               />
             </>
           )}

@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, CalendarDays, ClipboardList, Plus, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, CalendarDays, ClipboardList, Link2, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import type { DemoUser } from '../../types/auth'
 import type { Activity, Commit, Course, Workspace } from '../../types/workspace'
 import { formatDate } from '../../utils/date'
+import { readActivity } from '../../utils/evidence'
 import { createId } from '../../utils/id'
 import { courseRoster } from '../../utils/roster'
 import { ActivityForm, type ActivityDraft } from './ActivityForm'
@@ -29,6 +30,7 @@ export function CourseActivities({ user, course, workspace, commit, onBack }: Co
     .sort((a, b) => a.due.localeCompare(b.due))
   const active = activities.find((activity) => activity.id === activeId)
   const roster = courseRoster(workspace, course)
+  const rules = active ? readActivity(active.instructions) : undefined
 
   function select(id?: string) {
     setActiveId(id)
@@ -147,10 +149,16 @@ export function CourseActivities({ user, course, workspace, commit, onBack }: Co
                     <X size={19} />
                   </button>
                 </div>
-                <p className="p-meta">
-                  <CalendarDays size={15} /> Entrega el {formatDate(active.due, { day: 'numeric', month: 'long' })}
-                </p>
-                <p className="p-long-text">{active.instructions}</p>
+                <div className="p-act-chips">
+                  <span className="p-act-chip">
+                    <CalendarDays size={14} aria-hidden="true" /> Entrega el {formatDate(active.due, { day: 'numeric', month: 'long' })}
+                  </span>
+                  <span className="p-act-chip p-act-chip--strong">
+                    <Link2 size={14} aria-hidden="true" /> Se entregan con pruebas
+                  </span>
+                </div>
+                <p className="p-long-text">{rules?.text}</p>
+                {rules?.hint && <p className="p-act-hint"><strong>Pruebas que se piden:</strong> {rules.hint}</p>}
                 {canManage && (
                   <button type="button" className="p-button p-button-short p-activity-edit" onClick={() => setEditing(true)}>
                     Editar actividad

@@ -32,6 +32,7 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
   const [adding, setAdding] = useState(false)
   const [scope, setScope] = useState<CalendarScope>('personal')
   const [error, setError] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const privateKey = 'junior-sparks:calendar-personal:v1:' + user.id
   const [personal, setPersonal] = useState<CalendarEvent[]>(() => localStore.getJson<CalendarEvent[]>(privateKey) ?? [])
   const isManagement = user.role === 'admin' || user.role === 'coordinator'
@@ -53,8 +54,26 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
   const timeNow = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
   const upcoming = [
     ...allEvents.filter((event) => event.date !== today || (event.endTime ?? event.time) >= timeNow)
-      .map((event) => ({ id: event.id, title: event.title, date: event.date, time: event.time, detail: eventTime(event) + ' · ' + event.location })),
-    ...visibleActivities.map((activity) => ({ id: activity.id, title: activity.title, date: activity.due, time: '23:59', detail: 'Fecha de entrega' })),
+      .map((event) => ({
+        kind: 'event' as const,
+        id: event.id,
+        title: event.title,
+        date: event.date,
+        time: event.time,
+        when: eventTime(event),
+        meta: (event.category ? categoryLabels[event.category] : 'Evento') + (event.audience ? ' · ' + event.audience : ''),
+        location: event.location,
+      })),
+    ...visibleActivities.map((activity) => ({
+      kind: 'due' as const,
+      id: activity.id,
+      title: activity.title,
+      date: activity.due,
+      time: '23:59',
+      when: '',
+      meta: '',
+      location: '',
+    })),
   ].filter((entry) => entry.date >= today && entry.date <= dateAt(7))
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 
@@ -240,6 +259,13 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
         </div>
         <div className="p-card p-calendar-agenda">
           <h2>{formatDate(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+          {activeEvents.length + activeActivities.length > 0 && (
+            <p className="p-meta p-agenda-count">
+              {activeEvents.length > 0 && `${activeEvents.length} evento${activeEvents.length === 1 ? '' : 's'}`}
+              {activeEvents.length > 0 && activeActivities.length > 0 && ' · '}
+              {activeActivities.length > 0 && `${activeActivities.length} entrega${activeActivities.length === 1 ? '' : 's'}`}
+            </p>
+          )}
           {activeEvents.length === 0 && activeActivities.length === 0 && (
             <div className="p-empty">
               <CalendarDays size={26} />
@@ -247,7 +273,7 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
             </div>
           )}
           {activeEvents.map((event) => (
-            <article key={event.id}>
+            <article key={event.id} data-kind="event">
               <h3>{event.title}</h3>
               <p className="p-meta">
                 <Clock3 size={15} /> {eventTime(event)}
@@ -259,7 +285,7 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
             </article>
           ))}
           {activeActivities.map((activity) => (
-            <article key={activity.id}>
+            <article key={activity.id} data-kind="due">
               <h3>{activity.title}</h3>
               <span className="p-badge">Fecha de entrega</span>
             </article>
@@ -267,15 +293,42 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
         </div>
       </div>
       <section className="p-upcoming-events" aria-labelledby="upcoming-events-heading">
-        <h2 id="upcoming-events-heading">Actividades cercanas</h2>
+        <div className="p-upcoming-head">
+          <h2 id="upcoming-events-heading">Actividades cercanas</h2>
+          {upcoming.length > 0 && <span className="p-badge">{upcoming.length}</span>}
+        </div>
         {upcoming.length === 0 && <p className="p-meta">No hay eventos ni entregas en los próximos siete días.</p>}
-        {upcoming.map((entry) => <button key={entry.id} type="button" className="p-upcoming-row" onClick={() => {
-          setSelected(entry.date)
-          setMonth(entry.date.slice(0, 7))
-        }}>
-          <time dateTime={entry.date}>{formatDate(entry.date)}</time>
-          <strong>{entry.title}</strong><span>{entry.detail}</span>
-        </button>)}
+        <div className="p-upcoming-grid">
+          {(showAll ? upcoming : upcoming.slice(0, 6)).map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className="p-upcoming-row"
+              data-kind={entry.kind}
+              onClick={() => {
+                setSelected(entry.date)
+                setMonth(entry.date.slice(0, 7))
+              }}
+            >
+              <time dateTime={entry.date}>{formatDate(entry.date, { weekday: 'long', day: 'numeric', month: 'long' })}</time>
+              <strong>{entry.title}</strong>
+              {entry.kind === 'event' ? (
+                <>
+                  <span className="p-meta p-upcoming-meta"><Clock3 size={15} /> {entry.when}</span>
+                  <span className="p-meta p-upcoming-meta">{entry.meta}</span>
+                  <span className="p-meta p-upcoming-meta"><MapPin size={15} /> {entry.location}</span>
+                </>
+              ) : (
+                <span className="p-badge">Fecha de entrega</span>
+              )}
+            </button>
+          ))}
+        </div>
+        {upcoming.length > 6 && (
+          <button type="button" className="p-button p-button-short p-upcoming-more" onClick={() => setShowAll((value) => !value)}>
+            {showAll ? 'Ver menos' : `Ver las ${upcoming.length} actividades`}
+          </button>
+        )}
       </section>
     </section>
   )

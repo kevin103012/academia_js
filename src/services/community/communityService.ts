@@ -5,6 +5,9 @@ import type { DemoUser } from '../../types/auth'
 import type { CommunityGroup, CommunityMessage, CommunityState } from '../../types/community'
 import { localStore } from '../storage/localStore'
 import { getSupabaseClient } from '../supabase/supabaseClient'
+import { courseCategories, type Course } from '../../types/workspace'
+import { teachesCourse } from '../../utils/campusAccess'
+import { createId } from '../../utils/id'
 
 const GROUPS_KEY = 'junior-sparks:community-groups:v1'
 const MEMBERSHIP_KEY = 'junior-sparks:community-membership:v1:'
@@ -30,6 +33,73 @@ function store(key: string, value: unknown) {
 export function canManageCommunity(user: DemoUser, group: CommunityGroup) {
   return user.role === 'admin' || user.role === 'coordinator'
     || (user.role === 'teacher' && (group.createdBy === user.id || group.assignedTeacherId === user.id))
+}
+
+type CourseGroupRef = { id: string; courseId?: string; teacherId?: string }
+let syncing: Promise<boolean> | undefined
+
+function courseGroup(user: DemoUser, course: Course): CommunityGroup {
+  const label = courseCategories.find((item) => item.id === course.category)?.label ?? course.category
+  return {
+    id: createId(), name: `${course.name} · ${course.group}`,
+    description: `Grupo oficial del curso ${course.name}. Aquí conversan el docente y los alumnos del bloque ${course.group}.`,
+    category: course.category, categoryLabel: label, tags: [], memberCount: 0, onlineCount: 0,
+    mentorName: user.name, pinnedNote: '', joined: false, groupKind: 'course', courseId: course.id,
+    periodId: course.period, academicBlock: course.group, assignedTeacherId: user.id, createdBy: user.id, messages: [],
+  }
+}
+
+async function knownCourseGroups(user: DemoUser) {
+  const supabase = getSupabaseClient()
+  if (!supabase) {
+    return {
+      groups: localGroups().filter((group) => group.groupKind === 'course')
+        .map((group): CourseGroupRef => ({ id: group.id, courseId: group.courseId, teacherId: group.assignedTeacherId })),
+      joined: new Set<string>(Object.keys(localMemberships(user))),
+    }
+  }
+  const [catalog, membership] = await Promise.all([
+    supabase.from('community_groups').select('id,course_id,assigned_teacher_id').eq('group_kind', 'course'),
+    supabase.from('community_memberships').select('group_id').eq('user_id', user.id),
+  ])
+  if (catalog.error || membership.error) throw new Error('No se pudieron revisar los grupos del docente.')
+  return {
+    groups: (catalog.data ?? []).map((row): CourseGroupRef => ({
+      id: row.id, courseId: row.course_id ?? undefined, teacherId: row.assigned_teacher_id ?? undefined,
+    })),
+    joined: new Set<string>((membership.data ?? []).map((row) => row.group_id)),
+  }
+}
+
+async function syncGroups(user: DemoUser, mine: Course[]) {
+  const known = await knownCourseGroups(user)
+  let changed = false
+  // Un curso sin ningún grupo recibe el suyo (necesita periodo y bloque).
+  for (const course of mine) {
+    if (!course.period || !course.group || known.groups.some((item) => item.courseId === course.id)) continue
+    try {
+      const created = courseGroup(user, course)
+      await communityService.saveGroup(user, created, false)
+      known.groups.push({ id: created.id, courseId: course.id, teacherId: user.id })
+      known.joined.add(created.id)
+      changed = true
+    } catch {
+      // Un curso con problemas no impide que se prepare el resto.
+    }
+  }
+  // El docente entra a los grupos de sus cursos y a los que le asignaron, aunque los haya creado coordinación o administración.
+  const courseIds = new Set(mine.map((course) => course.id))
+  for (const group of known.groups) {
+    if (known.joined.has(group.id) || !(group.teacherId === user.id || (group.courseId && courseIds.has(group.courseId)))) continue
+    try {
+      await communityService.setMembership(user, group.id, true, false)
+      known.joined.add(group.id)
+      changed = true
+    } catch {
+      // Si un grupo no deja unirse, se sigue con los demás.
+    }
+  }
+  return changed
 }
 
 export const communityService = {
@@ -88,21 +158,21 @@ export const communityService = {
     return { groups, activeGroupId }
   },
 
-  async setMembership(user: DemoUser, groupId: string, join: boolean) {
+  async setMembership(user: DemoUser, groupId: string, join: boolean, activate = true) {
     const supabase = getSupabaseClient()
     if (!supabase) {
       const memberships = { ...localMemberships(user) }
       if (join) memberships[groupId] ??= new Date().toISOString()
       else delete memberships[groupId]
       store(MEMBERSHIP_KEY + user.id, memberships)
-      if (join) this.setActive(user, groupId)
+      if (join && activate) this.setActive(user, groupId)
       return
     }
     const result = join
       ? await supabase.from('community_memberships').upsert({ group_id: groupId, user_id: user.id }, { onConflict: 'group_id,user_id', ignoreDuplicates: true })
       : await supabase.from('community_memberships').delete().eq('group_id', groupId).eq('user_id', user.id)
     if (result.error) throw new Error('No se pudo cambiar la membresía del grupo.')
-    if (join) this.setActive(user, groupId)
+    if (join && activate) this.setActive(user, groupId)
   },
 
   async send(user: DemoUser, group: CommunityGroup, message: CommunityMessage) {
@@ -126,6 +196,11 @@ export const communityService = {
     if (!supabase) {
       const source = localGroups()
       store(GROUPS_KEY, editing ? source.map((item) => item.id === group.id ? { ...group, messages: item.messages } : item) : [...source, group])
+      if (group.groupKind === 'course' && group.assignedTeacherId) {
+        const key = MEMBERSHIP_KEY + group.assignedTeacherId
+        const current = localStore.getJson<Record<string, string>>(key) ?? {}
+        store(key, { ...current, [group.id]: current[group.id] ?? new Date().toISOString() })
+      }
       return
     }
     const payload = {
@@ -150,6 +225,14 @@ export const communityService = {
     }
     const { error } = await supabase.from('community_groups').delete().eq('id', id)
     if (error) throw new Error('No se pudo eliminar el grupo.')
+  },
+
+  /** (grupos_docentes v2) Agrega al docente a los grupos de sus cursos y a los que coordinación le asignó; crea el grupo si el curso no tiene ninguno. Devuelve true si cambió algo. */
+  syncTeacherGroups(user: DemoUser, courses: Course[]): Promise<boolean> {
+    if (user.role !== 'teacher') return Promise.resolve(false)
+    const mine = courses.filter((course) => teachesCourse(user, course))
+    syncing ??= syncGroups(user, mine).finally(() => { syncing = undefined })
+    return syncing
   },
 
   async teachers(): Promise<{ id: string; name: string }[]> {
