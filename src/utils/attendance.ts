@@ -151,6 +151,15 @@ export function summarize(studentId: string, held: string[], records: Attendance
   return { present, late, absent, justified, unrecorded, attended, counted, rate: counted ? Math.round((attended / counted) * 100) : null }
 }
 
+/** Promedio de asistencia consistente en todo el campus: cuenta Presente y Tardanza sobre clases no justificadas. */
+export function courseAttendanceRate(records: Attendance[]): number | null {
+  if (!records.length) return null
+  const counted = records.filter((record) => record.status !== 'Justificada')
+  if (!counted.length) return 100
+  const attended = counted.filter((record) => record.status === 'Presente' || record.status === 'Tardanza').length
+  return Math.round((attended / counted.length) * 100)
+}
+
 export type RateTone = 'high' | 'good' | 'mid' | 'low' | 'none'
 
 /** Mismos tramos que usa la matriz: verde desde 90 %, amarillo desde 75 %, naranja desde 60 %, rojo debajo. */

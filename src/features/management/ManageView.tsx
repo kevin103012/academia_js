@@ -17,7 +17,7 @@ import {
 import { dateKey, formatDate } from '../../utils/date'
 import { createId } from '../../utils/id'
 import { initials } from '../../utils/text'
-import { readClassTime } from '../../utils/attendance'
+import { courseAttendanceRate, readClassTime } from '../../utils/attendance'
 import { ClassTimeFields } from './ClassTimeFields'
 
 interface ManageViewProps {
@@ -354,7 +354,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                   </label>
                 </div>
                 <ClassTimeFields summary={course?.scheduleSummary} />
-                <div className="p-form-grid-3">
+                <div className="p-form-row-compact-lead">
                   <label htmlFor="course-duration">
                     Duración (semanas)
                     <input
@@ -462,6 +462,16 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
           <div className="p-actions-row">
             <button type="submit" className="p-button p-button-primary">
               Guardar periodo
+            </button>
+            <button
+              type="button"
+              className="p-button"
+              onClick={() => {
+                setAddingPeriod(false)
+                setEditingPeriodId(undefined)
+              }}
+            >
+              Cancelar
             </button>
           </div>
         </form>
@@ -573,8 +583,8 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
         <div className="p-card p-roster">
           {courses.map((item) => {
             const attRows = workspace.attendance.filter((a) => a.courseId === item.id)
-            const attPresent = attRows.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-            const avgAtt = attRows.length ? `${Math.round((attPresent / attRows.length) * 100)}%` : 'sin datos'
+            const rate = courseAttendanceRate(attRows)
+            const avgAtt = rate !== null ? `${rate}%` : 'sin datos'
             return (
               <div className="p-person" key={item.id}>
                 <span className={`p-kind-icon p-${item.color}`}>

@@ -13,8 +13,16 @@ const translations: Record<
     hello: string
     settingsTitle: string
     settingsLead: string
+    settingsTabs: {
+      profile: string
+      appearance: string
+      language: string
+    }
+    appearanceTitle: string
+    appearanceLead: string
     languageSectionTitle: string
     languageSectionLead: string
+    languageSaved: (label: string) => string
     communitySpotlightTitle: string
     goToCommunity: string
   }
@@ -30,6 +38,7 @@ const translations: Record<
       messages: 'Mensajería',
       notices: 'Avisos',
       manage: 'Administración',
+      manageCourses: 'Gestión de cursos',
       reports: 'Reportes',
       tutor: 'Tutor de estudio',
       settings: 'Configuración',
@@ -44,8 +53,16 @@ const translations: Record<
     hello: 'Hola',
     settingsTitle: 'Configuración',
     settingsLead: 'Administra tu perfil público, apariencia del campus e idioma.',
+    settingsTabs: {
+      profile: 'Perfil público',
+      appearance: 'Apariencia',
+      language: 'Idioma',
+    },
+    appearanceTitle: 'Apariencia del campus',
+    appearanceLead: 'Incluye Original, Zafiro, Porcelana, GTA VI Vice, Minecraft Voxel y Tokyo Night.',
     languageSectionTitle: 'Idioma de la plataforma',
     languageSectionLead: 'Selecciona el idioma de preferencia para tu perfil y el navegador.',
+    languageSaved: (label) => `Idioma configurado en ${label}.`,
     communitySpotlightTitle: 'Comunidad técnica · Mensaje más reciente',
     goToCommunity: 'Ir a Comunidad',
   },
@@ -60,6 +77,7 @@ const translations: Record<
       messages: 'Messages',
       notices: 'Notices',
       manage: 'Administration',
+      manageCourses: 'Course Management',
       reports: 'Reports',
       tutor: 'Study Tutor',
       settings: 'Settings',
@@ -74,8 +92,16 @@ const translations: Record<
     hello: 'Hello',
     settingsTitle: 'Settings',
     settingsLead: 'Manage your public profile, campus appearance, and language.',
+    settingsTabs: {
+      profile: 'Public profile',
+      appearance: 'Appearance',
+      language: 'Language',
+    },
+    appearanceTitle: 'Campus appearance',
+    appearanceLead: 'Includes Original, Zafiro, Porcelana, GTA VI Vice, Minecraft Voxel, and Tokyo Night.',
     languageSectionTitle: 'Platform Language',
     languageSectionLead: 'Choose the display language for your profile and workspace.',
+    languageSaved: (label) => `Language set to ${label}.`,
     communitySpotlightTitle: 'Tech Community · Latest message',
     goToCommunity: 'Open Community',
   },
@@ -90,6 +116,7 @@ const translations: Record<
       messages: 'Mensagens',
       notices: 'Avisos',
       manage: 'Administração',
+      manageCourses: 'Gestão de Cursos',
       reports: 'Relatórios',
       tutor: 'Tutor de Estudo',
       settings: 'Configurações',
@@ -104,8 +131,16 @@ const translations: Record<
     hello: 'Olá',
     settingsTitle: 'Configurações',
     settingsLead: 'Gerencie seu perfil público, aparência do campus e idioma.',
+    settingsTabs: {
+      profile: 'Perfil público',
+      appearance: 'Aparência',
+      language: 'Idioma',
+    },
+    appearanceTitle: 'Aparência do campus',
+    appearanceLead: 'Inclui Original, Zafiro, Porcelana, GTA VI Vice, Minecraft Voxel e Tokyo Night.',
     languageSectionTitle: 'Idioma da plataforma',
     languageSectionLead: 'Escolha o idioma preferido para seu perfil e navegação.',
+    languageSaved: (label) => `Idioma configurado em ${label}.`,
     communitySpotlightTitle: 'Comunidade técnica · Mensagem mais recente',
     goToCommunity: 'Ir para Comunidade',
   },

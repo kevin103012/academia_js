@@ -5,6 +5,7 @@ import { completedLessonCount, courseMaterial } from '../../services'
 import type { DemoUser } from '../../types/auth'
 import type { LearningEntry, LearningProgress } from '../../types/learning'
 import { courseCategories, type Commit, type Course, type CourseCategoryId, type Workspace } from '../../types/workspace'
+import { courseAttendanceRate } from '../../utils/attendance'
 import { formatDate } from '../../utils/date'
 import { normalizeSearchText } from '../../utils/text'
 import { CourseDetail } from './CourseDetail'
@@ -110,10 +111,10 @@ export default function Learning({
   const showAttendanceAverage = user?.role === 'coordinator' || user?.role === 'admin' || user?.role === 'teacher'
 
   function courseAttendanceAverage(courseId: string): string | null {
-    const rows = (workspace?.attendance ?? []).filter((a) => a.courseId === courseId)
-    if (!rows.length) return null
-    const attended = rows.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-    return `${Math.round((attended / rows.length) * 100)}%`
+    const rate = courseAttendanceRate(
+      (workspace?.attendance ?? []).filter((a) => a.courseId === courseId),
+    )
+    return rate === null ? null : `${rate}%`
   }
 
   return (

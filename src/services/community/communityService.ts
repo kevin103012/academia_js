@@ -22,8 +22,19 @@ function localGroups() {
 }
 
 function localMemberships(user: DemoUser) {
-  return localStore.getJson<Record<string, string>>(MEMBERSHIP_KEY + user.id)
-    ?? (user.id === 'student' ? Object.fromEntries(localGroups().filter((group) => group.joined).map((group) => [group.id, longBefore])) : {})
+  const saved = localStore.getJson<Record<string, string>>(MEMBERSHIP_KEY + user.id)
+  if (saved) return saved
+  if (user.id === 'student') {
+    return Object.fromEntries(localGroups().filter((group) => group.joined).map((group) => [group.id, longBefore]))
+  }
+  if (user.role === 'teacher') {
+    return Object.fromEntries(
+      localGroups()
+        .filter((group) => group.assignedTeacherId === user.id || group.createdBy === user.id || group.mentorName === user.name)
+        .map((group) => [group.id, longBefore]),
+    )
+  }
+  return {}
 }
 
 function store(key: string, value: unknown) {

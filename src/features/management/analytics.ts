@@ -1,12 +1,12 @@
 import type { Attendance, Workspace } from '../../types/workspace'
 import { env } from '../../config/env'
 import { getSupabaseClient } from '../../services/supabase/supabaseClient'
+import { courseAttendanceRate } from '../../utils/attendance'
 
 export type EnrollmentTotal = { enrolled: number; certified: number }
 
 export function attendanceRate(records: Attendance[]) {
-  if (records.length === 0) return null
-  return records.filter(({ status }) => status === 'Presente' || status === 'Justificada').length / records.length * 100
+  return courseAttendanceRate(records)
 }
 
 export function courseAnalytics(workspace: Workspace, enrollments: Record<string, EnrollmentTotal>) {

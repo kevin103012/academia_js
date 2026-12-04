@@ -84,17 +84,19 @@ export function SubmissionRoster({ activity, roster, workspace, commit, canGrade
             )}
             {canGrade ? (
               <form className="p-form p-form-plain" onSubmit={(event) => grade(event, submission)}>
-                <label>
-                  Nota sobre 20
-                  <input name="score" type="number" min={0} max={20} step={0.5} required defaultValue={submission.score} />
-                </label>
-                <label>
+                <label htmlFor={`sub-feedback-${submission.id}`}>
                   Retroalimentación
-                  <textarea rows={3} name="feedback" defaultValue={submission.feedback} required maxLength={1600} />
+                  <textarea id={`sub-feedback-${submission.id}`} rows={3} name="feedback" defaultValue={submission.feedback} required maxLength={1600} />
                 </label>
-                <button type="submit" className="p-button p-button-primary">
-                  Guardar calificación
-                </button>
+                <div className="p-form-row-compact-lead">
+                  <label htmlFor={`sub-score-${submission.id}`}>
+                    Nota sobre 20
+                    <input id={`sub-score-${submission.id}`} name="score" type="number" min={0} max={20} step={0.5} required defaultValue={submission.score} />
+                  </label>
+                  <button type="submit" className="p-button p-button-primary">
+                    Guardar calificación
+                  </button>
+                </div>
               </form>
             ) : (
               submission.feedback && <p>{submission.feedback}</p>

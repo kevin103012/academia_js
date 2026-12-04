@@ -152,9 +152,9 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
               Nombre del evento
               <input id="cal-title" name="title" required maxLength={100} placeholder="Ej. Repaso de autovalores" />
             </label>
-            <label>
+            <label htmlFor="cal-category">
               Categoría
-              <select name="category" defaultValue="personal">
+              <select id="cal-category" name="category" defaultValue="personal">
                 {Object.entries(categoryLabels).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
               </select>
             </label>
@@ -168,13 +168,19 @@ export function CalendarView({ user, workspace, commit }: CalendarViewProps) {
               Fecha
               <input id="cal-date" type="date" name="date" defaultValue={selected} required />
             </label>
-            <label htmlFor="cal-time">
-              Hora de inicio
-              <input id="cal-time" type="time" name="time" required />
-            </label>
-            <label>Hora de fin<input type="time" name="endTime" required /></label>
-            {user.role !== 'student' && <label>Público
-              <select value={scope} onChange={(event) => setScope(event.target.value as CalendarScope)}>
+            <div className="p-form-row">
+              <label htmlFor="cal-time">
+                Hora de inicio
+                <input id="cal-time" type="time" name="time" required />
+              </label>
+              <label htmlFor="cal-end-time">
+                Hora de fin
+                <input id="cal-end-time" type="time" name="endTime" required />
+              </label>
+            </div>
+            {user.role !== 'student' && <label htmlFor="cal-scope">
+              Público
+              <select id="cal-scope" value={scope} onChange={(event) => setScope(event.target.value as CalendarScope)}>
                 <option value="personal">Solo yo</option>
                 {eligibleCourses.length > 0 && <option value="course">Un curso</option>}
                 {isManagement && <>

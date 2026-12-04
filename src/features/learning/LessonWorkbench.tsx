@@ -55,7 +55,7 @@ export function LessonWorkbench({
 
   function verifyCircuit() {
     const out = evalGate(gate, inputA, inputB)
-    if (lessonId === 'circuit-materials') {
+    if (lessonId === 'circuit-materials' || lessonId === 'fpga-nand') {
       const ok = gate === 'NAND' && inputA === 1 && inputB === 1 && out === 0
       setVerified(ok)
       setStatusMsg(

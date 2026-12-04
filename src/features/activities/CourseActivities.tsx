@@ -2,6 +2,7 @@ import { ArrowLeft, BookOpen, CalendarDays, ClipboardList, Link2, Plus, X } from
 import { useState } from 'react'
 import type { DemoUser } from '../../types/auth'
 import type { Activity, Commit, Course, Workspace } from '../../types/workspace'
+import { teachesCourse } from '../../utils/campusAccess'
 import { formatDate } from '../../utils/date'
 import { readActivity } from '../../utils/evidence'
 import { createId } from '../../utils/id'
@@ -23,8 +24,9 @@ export function CourseActivities({ user, course, workspace, commit, onBack }: Co
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const student = user.role === 'student'
-  // Administración gestiona cualquier curso; el docente, solo los suyos.
-  const canManage = user.role === 'admin' || (user.role === 'teacher' && course.teacher === user.name)
+  // Administración y coordinación gestionan cursos y actividades; docente los propios y califica.
+  const canManage = user.role === 'admin' || user.role === 'coordinator' || teachesCourse(user, course)
+  const canGrade = user.role === 'admin' || teachesCourse(user, course)
   const activities = workspace.activities
     .filter((activity) => activity.courseId === course.id)
     .sort((a, b) => a.due.localeCompare(b.due))
@@ -87,12 +89,6 @@ export function CourseActivities({ user, course, workspace, commit, onBack }: Co
         </div>
       </header>
 
-      {adding && canManage && (
-        <div className="p-card p-activity-new">
-          <ActivityForm heading="Publicar actividad" submitLabel="Publicar actividad" onSave={createActivity} />
-        </div>
-      )}
-
       <div className="p-activity-layout">
         <div className="p-card p-list">
           {activities.map((activity) => {
@@ -130,6 +126,17 @@ export function CourseActivities({ user, course, workspace, commit, onBack }: Co
             </div>
           )}
         </div>
+
+        {adding && canManage && (
+          <article className="p-card p-activity-detail" aria-label="Nueva actividad">
+            <ActivityForm
+              heading="Publicar actividad"
+              submitLabel="Publicar actividad"
+              onSave={createActivity}
+              onCancel={() => setAdding(false)}
+            />
+          </article>
+        )}
 
         {active && !adding && (
           <article className="p-card p-activity-detail" aria-label="Detalle de actividad" key={active.id}>
@@ -172,7 +179,7 @@ export function CourseActivities({ user, course, workspace, commit, onBack }: Co
                     roster={roster}
                     workspace={workspace}
                     commit={commit}
-                    canGrade={canManage}
+                    canGrade={canGrade}
                   />
                 )}
               </>

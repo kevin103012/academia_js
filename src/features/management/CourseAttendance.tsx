@@ -233,6 +233,7 @@ interface CourseAttendanceProps {
   workspace: Workspace
   commit: Commit
   onBack: () => void
+  embedded?: boolean
 }
 
 type View = 'registro' | 'historial'
@@ -270,7 +271,7 @@ function StudentCell({ student }: { student: Student }) {
   )
 }
 
-export function CourseAttendance({ course, workspace, commit, onBack }: CourseAttendanceProps) {
+export function CourseAttendance({ course, workspace, commit, onBack, embedded = false }: CourseAttendanceProps) {
   const today = dateKey()
   const [view, setView] = useState<View>('registro')
   const [day, setDay] = useState(() => {
@@ -394,13 +395,19 @@ export function CourseAttendance({ course, workspace, commit, onBack }: CourseAt
       <style>{styles}</style>
       <header className="p-section-heading">
         <div>
-          <h1 id="attendance-heading">Asistencia · {course.name}</h1>
+          {embedded ? (
+            <h3 id="attendance-heading">Registro y seguimiento de asistencia</h3>
+          ) : (
+            <h1 id="attendance-heading">Asistencia · {course.name}</h1>
+          )}
           <p>{course.group}</p>
         </div>
         <div className="p-heading-actions">
-          <button type="button" className="p-button p-button-short" onClick={onBack}>
-            <ArrowLeft size={16} aria-hidden="true" /> Volver a cursos
-          </button>
+          {!embedded && (
+            <button type="button" className="p-button p-button-short" onClick={onBack}>
+              <ArrowLeft size={16} aria-hidden="true" /> Volver a cursos
+            </button>
+          )}
           <div className="ax-toggle" role="group" aria-label="Vista de asistencia">
             <button type="button" aria-pressed={view === 'registro'} onClick={() => setView('registro')}>
               Registrar
