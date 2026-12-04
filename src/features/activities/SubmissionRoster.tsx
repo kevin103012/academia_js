@@ -2,7 +2,9 @@ import { UsersRound } from 'lucide-react'
 import type { FormEvent } from 'react'
 import type { Activity, Commit, Student, Submission, Workspace } from '../../types/workspace'
 import { dateKey, formatDate } from '../../utils/date'
+import { readSubmission } from '../../utils/evidence'
 import { activityDeadline } from './activityDetails'
+import { EvidenceView } from './EvidenceView'
 
 interface SubmissionRosterProps {
   activity: Activity
@@ -54,7 +56,9 @@ export function SubmissionRoster({ activity, roster, workspace, commit, canGrade
 
       <h4>Entregaron ({delivered.length})</h4>
       {!delivered.length && <p className="p-meta">Nadie ha entregado todavía.</p>}
-      {delivered.map(({ student, submission }) => (
+      {delivered.map(({ student, submission }) => {
+        const saved = readSubmission(submission.content)
+        return (
         <details className="p-submission" key={submission.id}>
           <summary>
             <strong>{student.name}</strong>{showStudentCode && <> · <code className="act-code">{student.id}</code></>}
@@ -64,7 +68,8 @@ export function SubmissionRoster({ activity, roster, workspace, commit, canGrade
             Entregada el {formatDate(submission.submittedAt)}
             {submission.submittedAt > activity.due && ' · fuera de plazo'}
           </p>
-          <p className="p-long-text">{submission.content}</p>
+          <p className="p-long-text">{saved.text}</p>
+          <EvidenceView links={saved.links} files={saved.files} />
           {canGrade ? (
             <form className="p-form p-form-plain" onSubmit={(event) => grade(event, submission)}>
               <label htmlFor={`sub-feedback-${submission.id}`}>
@@ -85,7 +90,8 @@ export function SubmissionRoster({ activity, roster, workspace, commit, canGrade
             submission.feedback && <p>{submission.feedback}</p>
           )}
         </details>
-      ))}
+        )
+      })}
 
       <h4>No entregaron ({missing.length})</h4>
       {!missing.length && <p className="p-meta">Todos entregaron.</p>}
