@@ -9,13 +9,16 @@ import {
   Clock3,
   Download,
   Edit3,
+  ExternalLink,
   Film,
   GraduationCap,
   HelpCircle,
   LockKeyhole,
   NotebookPen,
   Printer,
+  Radio,
   UsersRound,
+  Video,
 } from 'lucide-react'
 import { completedLessonCount, courseMaterial, isOrientation, learningService, passingScore } from '../../services'
 import { env } from '../../config/env'
@@ -32,7 +35,7 @@ import { courseDetailCapabilities } from './courseDetailAccess'
 import { CourseTeacherEditor } from './CourseTeacherEditor'
 import { LessonVideoStage } from './LessonVideoStage'
 import { LessonWorkbench } from './LessonWorkbench'
-import { certificateTitle, courseIcon, downloadCertificate } from './learningHelpers'
+import { certificateTitle, courseIcon, courseLivePlatform, courseModality, downloadCertificate, safeLiveUrl } from './learningHelpers'
 
 type CourseSection = 'syllabus' | 'lesson' | 'attendance' | 'editor' | 'assessment' | 'certificate'
 
@@ -82,6 +85,9 @@ export function CourseDetail({
   const videoWatched = Boolean(entry.watchedVideos?.includes(lesson.id))
   const Icon = courseIcon(course.id)
   const isCoordinator = user?.role === 'coordinator'
+  const isLiveCourse = courseModality(course) === 'live'
+  const livePlatform = courseLivePlatform(course)
+  const liveMeetingUrl = safeLiveUrl(course.liveUrl)
   const access = courseDetailCapabilities(user?.role, Boolean(user && teachesCourse(user, course)), env.useMocks)
 
   useEffect(() => {
@@ -99,7 +105,7 @@ export function CourseDetail({
   }, [section, lessonId])
 
   function openLesson(nextLessonId: string) {
-    if (canLearn && !entry.enrolled) return
+    if ((canLearn && !entry.enrolled) || (isLiveCourse && canLearn)) return
     setLessonId(nextLessonId)
     setSection('lesson')
   }
@@ -114,18 +120,18 @@ export function CourseDetail({
     if (!canLearn || !entry.enrolled || videoWatched) return
     const current = entry.watchedVideos ?? []
     onProgress({ ...entry, watchedVideos: [...current, lesson.id] })
-    notify('Ya puedes avanzar con la teoría y los ejercicios.')
   }
 
-  function completeLesson() {
+  function completeAndSaveLesson(mode: 'auto' | 'manual' = 'manual') {
     if (!canLearn || !entry.enrolled || lessonDone) return
-    if (!videoWatched) {
-      notify('Primero marca como visto el video del Paso 1 para completar la lección.')
-      heading.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      return
-    }
-    onProgress({ ...entry, lessons: [...entry.lessons, lesson.id] })
-    notify('Lección completada. Tu avance se guardó.')
+    const watchedVideos = Array.from(new Set([...(entry.watchedVideos ?? []), lesson.id]))
+    const nextLessons = Array.from(new Set([...entry.lessons, lesson.id]))
+    onProgress({ ...entry, watchedVideos, lessons: nextLessons })
+    notify(
+      mode === 'auto'
+        ? '¡Práctica verificada! Lección completada automáticamente.'
+        : 'Lección completada. Tu avance se guardó.',
+    )
   }
 
   function handleScoreSaved(score: number) {
@@ -192,7 +198,7 @@ export function CourseDetail({
           >
             Temario
           </button>
-          {workspace && user && commit && (
+          {workspace && user && commit && (isLiveCourse || !canLearn) && (
             <button
               type="button"
               className={`ai-mini-btn ${section === 'attendance' ? 'tone-accent' : 'tone-pill'}`}
@@ -211,6 +217,7 @@ export function CourseDetail({
             </button>
           )}
           {section === 'lesson' &&
+            !isLiveCourse &&
             lessons.map((item, idx) => (
               <button
                 key={item.id}
@@ -329,7 +336,17 @@ export function CourseDetail({
                                 key={opt}
                                 type="button"
                                 className={`ai-mini-btn ${picked === optIdx ? 'tone-accent' : 'tone-pill'}`}
-                                onClick={() => setExerciseAnswers((prev) => ({ ...prev, [ex.id]: optIdx }))}
+                                onClick={() => {
+                                  const nextAnswers = { ...exerciseAnswers, [ex.id]: optIdx }
+                                  setExerciseAnswers(nextAnswers)
+                                  if (
+                                    canLearn &&
+                                    !lessonDone &&
+                                    lesson.exercises?.every((item) => nextAnswers[item.id] === item.correctIndex)
+                                  ) {
+                                    completeAndSaveLesson('auto')
+                                  }
+                                }}
                               >
                                 {opt}
                               </button>
@@ -351,30 +368,27 @@ export function CourseDetail({
                 <button className="learn-action learn-action-outline" type="button" onClick={() => setSection('syllabus')}>
                   Ver plan de estudio
                 </button>
-                {canLearn && !lessonDone && (
-                  <button
-                    className="learn-action"
-                    type="button"
-                    onClick={completeLesson}
-                  >
-                    <Check aria-hidden="true" size={16} /> Marcar como completada
-                  </button>
-                )}
-                {canLearn && !lessonDone && !videoWatched && (
-                  <p className="p-meta">Mira el video del Paso 1 y márcalo como visto para registrar la lección.</p>
-                )}
-                {lessonIndex < lessons.length - 1 && (!canLearn || lessonDone) && (
+                {lessonDone && lessonIndex < lessons.length - 1 && (
                   <button
                     className="learn-action"
                     type="button"
                     onClick={() => openLesson(lessons[lessonIndex + 1].id)}
                   >
-                    Siguiente lección
+                    Siguiente lección →
                   </button>
                 )}
                 {canLearn && lessonDone && lessonIndex === lessons.length - 1 && readyForAssessment && (
                   <button className="learn-action" type="button" onClick={() => setSection('assessment')}>
                     Ir a la evaluación
+                  </button>
+                )}
+                {canLearn && !lessonDone && (
+                  <button
+                    className="learn-action learn-action-outline"
+                    type="button"
+                    onClick={() => completeAndSaveLesson('manual')}
+                  >
+                    <Check aria-hidden="true" size={16} /> Completar sin simulador
                   </button>
                 )}
               </div>
@@ -388,7 +402,15 @@ export function CourseDetail({
               hint={lesson.labHint}
               canLearn={canLearn}
               lessonDone={lessonDone}
-              onCompleteLesson={completeLesson}
+              onCompleteLesson={() => completeAndSaveLesson('manual')}
+              onAutoVerify={() => completeAndSaveLesson('auto')}
+              hasNextLesson={lessonIndex < lessons.length - 1}
+              onNextLesson={() => openLesson(lessons[lessonIndex + 1].id)}
+              readyForAssessment={
+                readyForAssessment ||
+                (entry.enrolled && new Set([...entry.lessons, lesson.id]).size >= lessons.length)
+              }
+              onOpenAssessment={() => setSection('assessment')}
             />
           </div>
         </div>
@@ -400,56 +422,115 @@ export function CourseDetail({
             </h2>
             {section === 'syllabus' && (
               <>
-                <div className="l-course-facts-grid">
-                  <div>
-                    <span>Fechas de clases</span>
-                    <strong>
-                      {course.startDate && course.endDate
-                        ? `${formatDate(course.startDate)} — ${formatDate(course.endDate)}`
-                        : isCoordinator ? 'Por confirmar' : 'Periodo 2026-II'}
-                    </strong>
+                {isLiveCourse ? (
+                  <div className="l-course-facts-grid">
+                    <div>
+                      <span>Modalidad y canal</span>
+                      <strong>
+                        <Radio size={13} aria-hidden="true" /> En vivo · {livePlatform}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Fechas de clases</span>
+                      <strong>
+                        {course.startDate && course.endDate
+                          ? `${formatDate(course.startDate)} — ${formatDate(course.endDate)}`
+                          : 'Por confirmar'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Horario de clases</span>
+                      <strong>{course.scheduleSummary ?? 'Por confirmar'}</strong>
+                    </div>
+                    <div>
+                      <span>Duración y docente</span>
+                      <strong>
+                        {course.durationWeeks ?? 10} semanas · {course.teacher}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Próxima evaluación</span>
+                      <strong>
+                        {course.nextEvaluationDate ? formatDate(course.nextEvaluationDate) : 'Según programación'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Promedio de asistencia</span>
+                      <strong>
+                        <UsersRound size={13} aria-hidden="true" /> {avgAttendance !== null ? `${avgAttendance}%` : 'Sin datos'}
+                      </strong>
+                    </div>
+                    <div className="l-course-fact-wide">
+                      <span>Método de evaluación</span>
+                      <strong>{course.evaluationMethod ?? 'Evaluación continua y sesiones prácticas'}</strong>
+                    </div>
                   </div>
-                  <div>
-                    <span>Horario de clases</span>
-                    <strong>{course.scheduleSummary ?? 'Por confirmar'}</strong>
+                ) : (
+                  <div className="l-course-facts-grid">
+                    <div>
+                      <span>Modalidad</span>
+                      <strong>Autoguiado · Video y simulador</strong>
+                    </div>
+                    <div>
+                      <span>Ritmo de estudio</span>
+                      <strong>A tu ritmo · Acceso 24/7</strong>
+                    </div>
+                    <div>
+                      <span>Contenido</span>
+                      <strong>
+                        {lessons.length} {lessons.length === 1 ? 'lección' : 'lecciones'} · {totalMinutes} min
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Docente</span>
+                      <strong>{course.teacher}</strong>
+                    </div>
+                    <div className="l-course-fact-wide">
+                      <span>Método de evaluación</span>
+                      <strong>{course.evaluationMethod ?? 'Autoverificación interactiva y evaluación final'}</strong>
+                    </div>
                   </div>
-                  <div>
-                    <span>Duración y docente</span>
-                    <strong>
-                      {course.durationWeeks ?? 16} semanas · {course.teacher}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Próxima evaluación</span>
-                    <strong>
-                      {course.nextEvaluationDate ? formatDate(course.nextEvaluationDate) : 'Según calendario'}
-                    </strong>
-                  </div>
-                  <div className="l-course-fact-wide">
-                    <span>Método de evaluación</span>
-                    <strong>{course.evaluationMethod ?? 'Evaluación continua por hitos y laboratorio'}</strong>
-                  </div>
-                  <div>
-                    <span>Promedio de asistencia</span>
-                    <strong>
-                      <UsersRound size={13} aria-hidden="true" /> {avgAttendance !== null ? `${avgAttendance}%` : 'Sin datos'}
-                    </strong>
-                  </div>
-                </div>
+                )}
 
                 <div className="learn-material-meta">
-                  <BookOpen aria-hidden="true" size={16} /> {lessons.length} {lessons.length === 1 ? 'lección' : 'lecciones'}{' '}
-                  <Clock3 aria-hidden="true" size={16} /> {totalMinutes} min · Flujo: Video del tema + Teoría + Ejercicios prácticos
+                  {isLiveCourse ? (
+                    <span className="learn-material-meta__live">
+                      <Radio aria-hidden="true" size={16} />
+                      <span>
+                        Modalidad sincrónica · Las clases se dictan en vivo en los días, horas y plataforma
+                        indicados ({lessons.length} unidades temáticas).
+                      </span>
+                    </span>
+                  ) : (
+                    <>
+                      <BookOpen aria-hidden="true" size={16} /> {lessons.length} {lessons.length === 1 ? 'lección' : 'lecciones'}{' '}
+                      <Clock3 aria-hidden="true" size={16} /> {totalMinutes} min · Flujo: Video del tema + Teoría + Autoverificación
+                    </>
+                  )}
                 </div>
                 {isOrientation(course.id) && (
                   <p className="learn-info">
                     Este curso incluye una guía general de inducción mientras el docente añade más lecciones específicas.
                   </p>
                 )}
-                <ol className="learn-syllabus">
+                <ol className={`learn-syllabus${isLiveCourse && canLearn ? ' is-live-syllabus' : ''}`}>
                   {lessons.map((item, index) => {
                     const completedLesson = entry.lessons.includes(item.id)
                     const hasVideoDone = entry.watchedVideos?.includes(item.id)
+                    if (isLiveCourse && canLearn) {
+                      return (
+                        <li key={item.id}>
+                          <div className="learn-syllabus-static">
+                            <span className="learn-step">U{index + 1}</span>
+                            <span>
+                              <strong>{item.title}</strong>
+                              <span>{item.summary}</span>
+                            </span>
+                            <span className="p-badge">Sesión en vivo</span>
+                          </div>
+                        </li>
+                      )
+                    }
                     return (
                       <li key={item.id}>
                         <button
@@ -464,7 +545,7 @@ export function CourseDetail({
                             <strong>{item.title}</strong>
                             <span>
                               {item.summary}
-                              {hasVideoDone ? ' · Video visto' : ' · Video + ejercicios'}
+                              {hasVideoDone ? ' · Video visto' : ' · Video + autoverificación'}
                             </span>
                           </span>
                           <span className="learn-step-time">{item.minutes} min</span>
@@ -526,9 +607,66 @@ export function CourseDetail({
           </div>
           <aside className="learn-panel learn-summary" aria-label="Acciones del curso">
             <h2>
-              <GraduationCap aria-hidden="true" size={22} strokeWidth={1.6} /> {canLearn ? 'Tu recorrido' : 'Vista de curso'}
+              {isLiveCourse && canLearn ? (
+                <Radio aria-hidden="true" size={22} strokeWidth={1.6} />
+              ) : (
+                <GraduationCap aria-hidden="true" size={22} strokeWidth={1.6} />
+              )}{' '}
+              {canLearn ? (isLiveCourse ? 'Clases en vivo' : 'Tu recorrido') : 'Vista de curso'}
             </h2>
-            {canLearn && entry.enrolled ? (
+            {canLearn && isLiveCourse ? (
+              !entry.enrolled ? (
+                <>
+                  <p>
+                    Este curso se dicta en vivo en días y horarios específicos ({course.scheduleSummary ?? 'horario programado'}).
+                    Inscríbete para reservar tu vacante, acceder al enlace de la clase en vivo y llevar el control de asistencia y evaluaciones.
+                  </p>
+                  <button className="learn-action" type="button" onClick={enroll}>
+                    Inscribirme al curso en vivo
+                  </button>
+                </>
+              ) : (
+                <div className="l-live-box">
+                  <span className="p-badge l-badge-live">Inscrito · Clases en vivo</span>
+                  <div>
+                    <span>Días y horario</span>
+                    <strong>{course.scheduleSummary ?? 'Según programación'}</strong>
+                  </div>
+                  <div>
+                    <span>Plataforma / Sala</span>
+                    <strong>{livePlatform}</strong>
+                  </div>
+                  <div>
+                    <span>Próxima evaluación</span>
+                    <strong>{course.nextEvaluationDate ? formatDate(course.nextEvaluationDate) : 'Según calendario'}</strong>
+                  </div>
+                  {liveMeetingUrl ? (
+                    <a
+                      className="learn-action"
+                      href={liveMeetingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Video size={16} aria-hidden="true" /> Unirse a la clase en vivo{' '}
+                      <ExternalLink size={14} aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <p className="l-live-pending">
+                      El docente o coordinación publicará aquí el enlace antes del inicio de la sesión.
+                    </p>
+                  )}
+                  {workspace && (
+                    <button
+                      className="learn-action learn-action-outline"
+                      type="button"
+                      onClick={() => setSection('attendance')}
+                    >
+                      <CalendarDays size={15} aria-hidden="true" /> Ver mi asistencia
+                    </button>
+                  )}
+                </div>
+              )
+            ) : canLearn && entry.enrolled ? (
               <>
                 <div className="learn-prog-title">
                   <span>Lecciones completadas</span>
@@ -547,15 +685,21 @@ export function CourseDetail({
                     : 'Revisa el plan de estudio, la asistencia promedio del grupo o edita las lecciones y evaluaciones del curso.'}
               </p>
             )}
-            {canLearn && !entry.enrolled && (
+            {canLearn && !isLiveCourse && !entry.enrolled && (
               <button className="learn-action" type="button" onClick={enroll}>
                 Matricularme en este curso
               </button>
             )}
             {access.evaluation && (
               <div className="learn-summary-actions">
+                {!canLearn && isLiveCourse && liveMeetingUrl && (
+                  <a className="learn-action" href={liveMeetingUrl} target="_blank" rel="noopener noreferrer">
+                    <Video size={16} aria-hidden="true" /> Abrir sala en vivo{' '}
+                    <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                )}
                 <button className="learn-action" type="button" onClick={() => setSection('editor')}>
-                  <Edit3 size={16} aria-hidden="true" /> {access.lessons ? 'Editar lecciones y fecha' : 'Editar fecha y método'}
+                  <Edit3 size={16} aria-hidden="true" /> {access.lessons ? 'Editar lecciones y fecha' : 'Editar enlace y fecha'}
                 </button>
                 {workspace && (
                   <button className="learn-action learn-action-outline" type="button" onClick={() => setSection('attendance')}>
@@ -564,7 +708,7 @@ export function CourseDetail({
                 )}
               </div>
             )}
-            {canLearn && entry.enrolled && (
+            {canLearn && !isLiveCourse && entry.enrolled && (
               <div className="learn-summary-actions">
                 <button
                   className="learn-action learn-action-outline"

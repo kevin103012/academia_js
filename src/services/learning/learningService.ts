@@ -13,12 +13,28 @@ function loadMaterialOverrides(): Record<string, CourseMaterial> {
   return localStore.getJson<Record<string, CourseMaterial>>(CUSTOM_MATERIALS_KEY) ?? {}
 }
 
+function canonicalMaterial(courseId: string): CourseMaterial {
+  return Object.hasOwn(materials, courseId) ? materials[courseId] : orientationMaterial
+}
+
 export function courseMaterial(courseId: string): CourseMaterial {
   const custom = loadMaterialOverrides()
+  const base = canonicalMaterial(courseId)
   if (Object.hasOwn(custom, courseId)) {
-    return custom[courseId]
+    const saved = custom[courseId]
+    return {
+      ...saved,
+      lessons: saved.lessons.map((lesson) => {
+        const match = base.lessons.find((b) => b.id === lesson.id)
+        return {
+          ...lesson,
+          videoUrl: lesson.videoUrl || match?.videoUrl,
+          videoTitle: lesson.videoTitle || match?.videoTitle,
+        }
+      }),
+    }
   }
-  return Object.hasOwn(materials, courseId) ? materials[courseId] : orientationMaterial
+  return base
 }
 
 export function courseLessons(courseId: string) {
@@ -105,7 +121,7 @@ const localLearningService: LearningService = {
     if (error || !data || data.length === 0) {
       return courseMaterial(courseId)
     }
-    const base = courseMaterial(courseId)
+    const base = canonicalMaterial(courseId)
     const lessons: Lesson[] = data.map((row) => {
       const theoryExtra = (row.theory_blocks as {
         sublessons?: Lesson['sublessons']

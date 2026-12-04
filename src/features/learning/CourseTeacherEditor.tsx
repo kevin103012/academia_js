@@ -1,9 +1,10 @@
-import { CalendarDays, Check, Film, Plus, Save, Trash2 } from 'lucide-react'
+import { CalendarDays, Check, ExternalLink, Film, Plus, Radio, Save, Trash2, Video } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { learningService } from '../../services'
 import type { CourseMaterial, Lesson, LessonExerciseCheck, LessonLabKind } from '../../types/learning'
 import type { Commit, Course } from '../../types/workspace'
 import { createId } from '../../utils/id'
+import { courseModality, safeLiveUrl } from './learningHelpers'
 
 interface CourseTeacherEditorProps {
   course: Course
@@ -25,6 +26,8 @@ export function CourseTeacherEditor({
   const [selectedLessonId, setSelectedLessonId] = useState(material.lessons[0]?.id ?? 'new')
   const [evalDate, setEvalDate] = useState(course.nextEvaluationDate ?? '')
   const [evalMethod, setEvalMethod] = useState(course.evaluationMethod ?? '')
+  const [livePlatform, setLivePlatform] = useState(course.livePlatform ?? '')
+  const [liveUrl, setLiveUrl] = useState(course.liveUrl ?? '')
   const [saving, setSaving] = useState(false)
 
   const currentLesson = material.lessons.find((item) => item.id === selectedLessonId)
@@ -46,7 +49,9 @@ export function CourseTeacherEditor({
   useEffect(() => {
     setEvalDate(course.nextEvaluationDate ?? '')
     setEvalMethod(course.evaluationMethod ?? '')
-  }, [course.id, course.nextEvaluationDate, course.evaluationMethod])
+    setLivePlatform(course.livePlatform ?? '')
+    setLiveUrl(course.liveUrl ?? '')
+  }, [course.id, course.nextEvaluationDate, course.evaluationMethod, course.livePlatform, course.liveUrl])
 
   function loadLessonIntoForm(nextId: string) {
     setSelectedLessonId(nextId)
@@ -97,6 +102,31 @@ export function CourseTeacherEditor({
       ),
     }))
     notify('Fecha y método de evaluación actualizados.')
+  }
+
+  function handleSaveLiveLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!commit) return
+    const validUrl = safeLiveUrl(liveUrl)
+    if (!validUrl) {
+      notify('Ingresa un enlace válido de videollamada que empiece con https://')
+      return
+    }
+    const cleanPlatform = livePlatform.trim() || undefined
+    commit(`Actualizó el enlace en vivo de «${course.name}»`, (current) => ({
+      ...current,
+      courses: current.courses.map((item) =>
+        item.id === course.id
+          ? {
+              ...item,
+              livePlatform: cleanPlatform ?? item.livePlatform,
+              liveUrl: validUrl,
+            }
+          : item,
+      ),
+    }))
+    setLiveUrl(validUrl)
+    notify('Enlace de la clase en vivo actualizado.')
   }
 
   async function handleSaveLesson(event: FormEvent<HTMLFormElement>) {
@@ -172,9 +202,60 @@ export function CourseTeacherEditor({
   }
 
   const LessonFields = canEditLessons ? 'div' : 'fieldset'
+  const isLive = courseModality(course) === 'live'
+  const previewLiveUrl = safeLiveUrl(liveUrl)
 
   return (
     <div className="l-teacher-editor">
+      {isLive && (
+        <form className="p-card p-form" onSubmit={handleSaveLiveLink}>
+          <h2>
+            <Radio size={18} aria-hidden="true" /> Sala de clases en vivo
+          </h2>
+          <p className="p-meta">
+            Los estudiantes inscritos verán el botón de ingreso directo mientras este enlace esté publicado.
+          </p>
+          <div className="p-form-row">
+            <label htmlFor="teacher-live-platform">
+              Plataforma / Sala virtual
+              <input
+                id="teacher-live-platform"
+                value={livePlatform}
+                maxLength={120}
+                onChange={(e) => setLivePlatform(e.target.value)}
+                placeholder="Ej. Google Meet · Sala Hardware 102"
+              />
+            </label>
+            <label htmlFor="teacher-live-url">
+              Enlace de la clase en vivo (HTTPS)
+              <input
+                id="teacher-live-url"
+                type="url"
+                maxLength={500}
+                value={liveUrl}
+                onChange={(e) => setLiveUrl(e.target.value)}
+                placeholder="https://meet.google.com/... o https://zoom.us/j/..."
+              />
+            </label>
+          </div>
+          <div className="p-actions-row">
+            <button type="submit" className="p-button p-button-primary">
+              <Video size={16} aria-hidden="true" /> Guardar enlace
+            </button>
+            {previewLiveUrl && (
+              <a
+                href={previewLiveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-button"
+              >
+                <ExternalLink size={15} aria-hidden="true" /> Probar enlace
+              </a>
+            )}
+          </div>
+        </form>
+      )}
+
       <form className="p-card p-form" onSubmit={handleSaveEvaluation}>
         <h2>
           <CalendarDays size={18} aria-hidden="true" /> Fecha y método de evaluación del curso

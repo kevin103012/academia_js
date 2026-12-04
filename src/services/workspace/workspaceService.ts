@@ -35,10 +35,11 @@ export interface WorkspaceService {
 const SESSION_KEY = 'juniors-sparks:session-user:v2'
 
 let lastSynced: Workspace | undefined
+let loadRequestSeq = 0
 
 function changedRows<T>(before: T[], after: T[], key: (item: T) => string) {
-  const previous = new Map(before.map((item) => [key(item), item]))
-  return after.filter((item) => previous.get(key(item)) !== item)
+  const previous = new Map(before.map((item) => [key(item), JSON.stringify(item)]))
+  return after.filter((item) => previous.get(key(item)) !== JSON.stringify(item))
 }
 
 function removedIds<T extends { id: string }>(before: T[], after: T[]) {
@@ -71,7 +72,7 @@ const supabaseWorkspaceService: WorkspaceService = {
   async load() {
     const supabase = getSupabaseClient()
     if (!supabase) return localWorkspaceService.load()
-    lastSynced = undefined
+    const seq = ++loadRequestSeq
 
     const sessionUser = getActiveSessionUser()
     const enrollmentOwnerId = sessionUser?.id ?? 'student'
@@ -132,12 +133,15 @@ const supabaseWorkspaceService: WorkspaceService = {
       color: row.color as Course['color'],
       description: row.description,
       period: row.period_id,
-      startDate: row.start_date,
-      endDate: row.end_date,
-      durationWeeks: row.duration_weeks,
+      startDate: row.start_date ?? undefined,
+      endDate: row.end_date ?? undefined,
+      durationWeeks: row.duration_weeks ?? undefined,
       evaluationMethod: row.evaluation_method,
-      scheduleSummary: row.schedule_summary,
+      scheduleSummary: row.schedule_summary ?? undefined,
       nextEvaluationDate: row.next_evaluation_date ?? undefined,
+      modality: row.modality === 'live' ? 'live' : row.modality === 'recorded' ? 'recorded' : undefined,
+      livePlatform: row.live_platform ?? undefined,
+      liveUrl: row.live_meeting_url ?? undefined,
     }))
 
     const activities: Activity[] = (activitiesRes.data ?? []).map((row) => ({
@@ -258,7 +262,9 @@ const supabaseWorkspaceService: WorkspaceService = {
       courseRoster,
       audit,
     }
-    lastSynced = loaded
+    if (seq === loadRequestSeq) {
+      lastSynced = loaded
+    }
     return loaded
   },
 
@@ -269,22 +275,30 @@ const supabaseWorkspaceService: WorkspaceService = {
     if (!previous) return false
 
     const sessionUser = getActiveSessionUser()
-    const enrollmentOwnerId = sessionUser?.id ?? 'student'
+    const role = sessionUser?.role
+    const isAdmin = role === 'admin'
+    const isCoordinator = role === 'coordinator'
+    const isTeacher = role === 'teacher'
+    const isStudent = role === 'student'
 
     const removedCourses = removedIds(previous.courses, workspace.courses)
     const removedActivities = removedIds(previous.activities, workspace.activities)
     const removedNotices = removedIds(previous.notices, workspace.notices)
-    const removedEvents = removedIds(previous.events, workspace.events)
+    const removedEvents = removedIds(
+      previous.events.filter((ev) => ev.ownerId === sessionUser?.id),
+      workspace.events,
+    )
     const periods = changedRows(previous.periods, workspace.periods, (item) => item.id)
     const courses = changedRows(previous.courses, workspace.courses, (item) => item.id)
     const activities = changedRows(previous.activities, workspace.activities, (item) => item.id)
     const submissions = changedRows(previous.submissions, workspace.submissions, (item) => item.id)
     const notices = changedRows(previous.notices, workspace.notices, (item) => item.id)
     const events = changedRows(previous.events, workspace.events, (item) => item.id)
+      .filter((ev) => Boolean(sessionUser?.id && ev.ownerId === sessionUser.id))
 
     const tasks: PromiseLike<unknown>[] = []
 
-    if (periods.length) {
+    if (isAdmin && periods.length) {
       tasks.push(
         supabase.from('academic_periods').upsert(
           periods.map((period) => ({
@@ -299,41 +313,77 @@ const supabaseWorkspaceService: WorkspaceService = {
       )
     }
 
-    if (courses.length && sessionUser?.role === 'teacher') {
-      for (const course of courses) tasks.push(supabase.rpc('set_course_evaluation', {
-        course: course.id, due_date: course.nextEvaluationDate ?? null, method: course.evaluationMethod ?? null,
-      }))
-    } else if (courses.length) {
+    if (courses.length && isTeacher && sessionUser) {
+      const ownCourses = courses.filter((course) =>
+        course.teacherId ? course.teacherId === sessionUser.id : course.teacher === sessionUser.name,
+      )
+      for (const course of ownCourses) {
+        const beforeCourse = previous.courses.find((item) => item.id === course.id)
+        if (
+          course.nextEvaluationDate !== beforeCourse?.nextEvaluationDate ||
+          course.evaluationMethod !== beforeCourse?.evaluationMethod
+        ) {
+          tasks.push(
+            supabase.rpc('set_course_evaluation', {
+              course: course.id,
+              due_date: course.nextEvaluationDate ?? null,
+              method: course.evaluationMethod ?? null,
+            }),
+          )
+        }
+        if (
+          course.modality === 'live' &&
+          (course.liveUrl !== beforeCourse?.liveUrl || course.livePlatform !== beforeCourse?.livePlatform)
+        ) {
+          tasks.push(
+            supabase.rpc('set_course_live_link', {
+              course: course.id,
+              platform: course.livePlatform ?? null,
+              meeting_url: course.liveUrl ?? null,
+            }),
+          )
+        }
+      }
+    } else if (courses.length && (isAdmin || isCoordinator)) {
       tasks.push(
         supabase.from('courses').upsert(
-          courses.map((course) => ({
-            id: course.id,
-            period_id: course.period || workspace.periods[0]?.id || '2026-II',
-            category: course.category,
-            name: course.name,
-            description: course.description,
-            academic_block: course.group,
-            teacher_name: course.teacher,
-            teacher_id: course.teacherId ?? null,
-            color: course.color,
-            duration_weeks: course.durationWeeks ?? 16,
-            evaluation_method:
-              course.evaluationMethod ?? 'Continua: Laboratorios (40%) + Proyecto (35%) + Examen (25%)',
-            schedule_summary: course.scheduleSummary ?? 'Mar y Jue · 08:30 - 10:45 · Lab 204',
-            start_date: course.startDate || dateKey(),
-            end_date: course.endDate || dateKey(),
-            next_evaluation_date: course.nextEvaluationDate ?? null,
-          })),
+          courses.map((course) => {
+            const isLive = (course.modality ?? 'recorded') === 'live'
+            return {
+              id: course.id,
+              period_id: course.period || workspace.periods[0]?.id || '2026-II',
+              category: course.category,
+              name: course.name,
+              description: course.description,
+              academic_block: course.group,
+              teacher_name: course.teacher,
+              teacher_id: course.teacherId ?? null,
+              color: course.color,
+              modality: isLive ? 'live' : 'recorded',
+              live_platform: isLive ? course.livePlatform ?? null : null,
+              live_meeting_url: isLive ? course.liveUrl ?? null : null,
+              duration_weeks: isLive ? course.durationWeeks ?? 10 : null,
+              evaluation_method:
+                course.evaluationMethod ??
+                (isLive
+                  ? 'Participación en vivo (40%) + Proyecto (40%) + Evaluación (20%)'
+                  : 'Autoverificación interactiva (50%) + Evaluación final (50%)'),
+              schedule_summary: isLive ? course.scheduleSummary ?? 'Mar y Jue · 19:00 - 21:00' : null,
+              start_date: isLive ? course.startDate || dateKey() : null,
+              end_date: isLive ? course.endDate || dateKey() : null,
+              next_evaluation_date: isLive ? course.nextEvaluationDate ?? null : null,
+            }
+          }),
           { onConflict: 'id' },
         ),
       )
     }
 
-    if (removedCourses.length) {
+    if (isAdmin && removedCourses.length) {
       tasks.push(supabase.from('courses').delete().in('id', removedCourses))
     }
 
-    if (activities.length) {
+    if ((isAdmin || isCoordinator || isTeacher) && activities.length) {
       tasks.push(
         supabase.from('course_activities').upsert(
           activities.map((act) => ({
@@ -349,26 +399,38 @@ const supabaseWorkspaceService: WorkspaceService = {
       )
     }
 
-    if (removedActivities.length) {
+    if ((isAdmin || isCoordinator || isTeacher) && removedActivities.length) {
       tasks.push(supabase.from('course_activities').delete().in('id', removedActivities))
     }
 
-    if (submissions.length && sessionUser?.role !== 'student') {
-      for (const sub of submissions) tasks.push(supabase.from('activity_submissions')
-        .update({ score: sub.score ?? null, feedback: sub.feedback ?? null }).eq('id', sub.id))
-    } else if (submissions.length) {
+    if (submissions.length && (isTeacher || isAdmin)) {
+      for (const sub of submissions) {
+        tasks.push(
+          supabase
+            .from('activity_submissions')
+            .update({ score: sub.score ?? null, feedback: sub.feedback ?? null })
+            .eq('id', sub.id),
+        )
+      }
+    } else if (submissions.length && isStudent && sessionUser) {
       const existingIds = new Set(previous.submissions.map((submission) => submission.id))
       for (const submission of submissions) {
+        if (submission.studentId !== sessionUser.id) continue
         const data = { content: submission.content, submitted_at: submission.submittedAt }
-        tasks.push(existingIds.has(submission.id)
-          ? supabase.from('activity_submissions').update(data).eq('id', submission.id).select('id').single()
-          : supabase.from('activity_submissions').upsert({
-              ...data, id: submission.id, activity_id: submission.activityId, student_id: submission.studentId,
-            }, { onConflict: 'id', ignoreDuplicates: true }))
+        tasks.push(
+          existingIds.has(submission.id)
+            ? supabase.from('activity_submissions').update(data).eq('id', submission.id).select('id').single()
+            : supabase.from('activity_submissions').insert({
+                ...data,
+                id: submission.id,
+                activity_id: submission.activityId,
+                student_id: submission.studentId,
+              }),
+        )
       }
     }
 
-    if (notices.length) {
+    if ((isAdmin || isCoordinator || isTeacher) && notices.length) {
       tasks.push(
         supabase.from('notices').upsert(
           notices.map((notice) => ({
@@ -387,7 +449,7 @@ const supabaseWorkspaceService: WorkspaceService = {
       )
     }
 
-    if (removedNotices.length) {
+    if ((isAdmin || isCoordinator || isTeacher) && removedNotices.length) {
       tasks.push(supabase.from('notices').delete().in('id', removedNotices))
     }
 
@@ -418,54 +480,60 @@ const supabaseWorkspaceService: WorkspaceService = {
       tasks.push(supabase.from('calendar_events').delete().in('id', removedEvents))
     }
 
-    const enrollmentsPayload = Object.entries(workspace.progress)
-      .filter(([courseId, entry]) => workspace.progress[courseId] !== previous.progress[courseId] && entry.enrolled)
-      .map(([courseId, entry]) => ({
-      course_id: courseId,
-      student_id: enrollmentOwnerId,
-      enrolled: entry.enrolled,
-      status: entry.certifiedAt ? 'completed' : 'active',
-      completed_lesson_ids: entry.lessons,
-      watched_video_lesson_ids: entry.watchedVideos ?? [],
-      score: entry.score ?? null,
-      certified_at: entry.certifiedAt ?? null,
-    }))
-    if (enrollmentsPayload.length) {
-      tasks.push(
-        supabase
-          .from('course_enrollments')
-          .upsert(enrollmentsPayload, { onConflict: 'course_id,student_id' }),
-      )
+    if (isStudent && sessionUser?.id) {
+      const enrollmentsPayload = Object.entries(workspace.progress)
+        .filter(([courseId, entry]) =>
+          entry.enrolled && JSON.stringify(workspace.progress[courseId]) !== JSON.stringify(previous.progress[courseId]),
+        )
+        .map(([courseId, entry]) => ({
+          course_id: courseId,
+          student_id: sessionUser.id,
+          enrolled: entry.enrolled,
+          status: entry.certifiedAt ? 'completed' : 'active',
+          completed_lesson_ids: entry.lessons,
+          watched_video_lesson_ids: entry.watchedVideos ?? [],
+          score: entry.score ?? null,
+          certified_at: entry.certifiedAt ?? null,
+        }))
+      if (enrollmentsPayload.length) {
+        tasks.push(
+          supabase
+            .from('course_enrollments')
+            .upsert(enrollmentsPayload, { onConflict: 'course_id,student_id' }),
+        )
+      }
     }
 
-    const attendanceRows = changedRows(previous.attendance, workspace.attendance, (item) => [item.courseId, item.studentId, item.date].join(':'))
-      .filter((att) => Boolean(att.courseId && att.studentId && att.date))
-      .map((att) => ({
-        course_id: att.courseId!,
-        student_id: att.studentId,
-        session_date: att.date,
-        status: att.status,
-      }))
-    if (attendanceRows.length) {
-      tasks.push(
-        supabase
-          .from('course_attendance')
-          .upsert(attendanceRows, { onConflict: 'course_id,student_id,session_date' }),
-      )
+    if (isTeacher || isAdmin) {
+      const attendanceRows = changedRows(previous.attendance, workspace.attendance, (item) => [item.courseId, item.studentId, item.date].join(':'))
+        .filter((att) => Boolean(att.courseId && att.studentId && att.date))
+        .map((att) => ({
+          course_id: att.courseId!,
+          student_id: att.studentId,
+          session_date: att.date,
+          status: att.status,
+        }))
+      if (attendanceRows.length) {
+        tasks.push(
+          supabase
+            .from('course_attendance')
+            .upsert(attendanceRows, { onConflict: 'course_id,student_id,session_date' }),
+        )
+      }
     }
 
-    const audit = changedRows(previous.audit, workspace.audit, (item) => item.id)
-    if (audit.length) {
+    const prevAuditIds = new Set(previous.audit.map((item) => item.id))
+    const newAudits = workspace.audit.filter((item) => !prevAuditIds.has(item.id))
+    if (sessionUser?.id && newAudits.length) {
       tasks.push(
-        supabase.from('audit_logs').upsert(
-          audit.map((record) => ({
+        supabase.from('audit_logs').insert(
+          newAudits.map((record) => ({
             id: record.id,
             actor_name: record.actor,
-            actor_id: sessionUser?.id ?? null,
+            actor_id: sessionUser.id,
             action: record.action,
             event_date: record.date,
           })),
-          { onConflict: 'id', ignoreDuplicates: true },
         ),
       )
     }

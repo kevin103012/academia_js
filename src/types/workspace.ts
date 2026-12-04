@@ -27,6 +27,9 @@ export type Course = {
   evaluationMethod?: string
   scheduleSummary?: string
   nextEvaluationDate?: string
+  modality?: 'recorded' | 'live'
+  livePlatform?: string
+  liveUrl?: string
   /** Días en que se dicta clase; de aquí salen los días en que toca asistir. */
   schedule?: ClassSchedule
 }

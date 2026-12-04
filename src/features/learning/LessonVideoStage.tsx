@@ -66,18 +66,20 @@ export function LessonVideoStage({ lesson, courseName, watched, canLearn, onMark
       )}
 
       <div className="l-video-footer">
-        {media ? <a className="p-button p-button-short" href={media.original} target="_blank" rel="noreferrer">
-          <ExternalLink size={14} aria-hidden="true" /> Abrir video
-        </a> : <p>Lee la introducción antes de continuar con la teoría y la práctica.</p>}
-        {canLearn && <button
-          type="button"
-          className={watched ? 'learn-action learn-action-outline' : 'learn-action'}
-          onClick={onMarkWatched}
-          disabled={watched}
-        >
-          <Check size={15} aria-hidden="true" />
-          {watched ? 'Paso completado' : media ? 'Marcar video como visto' : 'Continuar a la práctica'}
-        </button>}
+        {media && (
+          <a
+            className="p-button p-button-short"
+            href={media.original}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => {
+              if (canLearn && !watched) onMarkWatched()
+            }}
+          >
+            <ExternalLink size={14} aria-hidden="true" /> Abrir video
+          </a>
+        )}
+        <p>Revisa el tema y resuelve la práctica interactiva de abajo; el sistema verificará y registrará tu avance automáticamente.</p>
       </div>
     </section>
   )

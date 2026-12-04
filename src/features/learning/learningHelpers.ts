@@ -4,13 +4,38 @@ import type { LearningEntry } from '../../types/learning'
 import type { Course } from '../../types/workspace'
 import { formatDate } from '../../utils/date'
 
+export const recordedCourseIds = new Set(['science', 'math', 'language', 'algorithms-cpp'])
+
+export function courseModality(course: Course): 'recorded' | 'live' {
+  return course.modality ?? (recordedCourseIds.has(course.id) ? 'recorded' : 'live')
+}
+
+export function courseLivePlatform(course: Course): string {
+  if (course.livePlatform) return course.livePlatform
+  const parts = course.scheduleSummary?.split('·').map((part) => part.trim()) ?? []
+  if (parts.length >= 3 && parts[2]) return `Google Meet · ${parts[2]}`
+  return 'Google Meet · Sala Virtual en Vivo'
+}
+
+export function safeLiveUrl(value?: string | null): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const raw = value.trim()
+  if (!raw || raw.length > 500) return undefined
+  try {
+    const url = new URL(raw)
+    return url.protocol === 'https:' && url.hostname.includes('.') ? url.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function courseIcon(courseId: string) {
   if (courseId === 'science') return Cpu
   if (courseId === 'fpga') return FlaskConical
   if (courseId === 'math' || courseId === 'calculus') return Pi
   if (courseId === 'language') return NotebookPen
   if (courseId === 'nestjs') return Layers
-  if (courseId === 'algorithms-cpp') return Binary
+  if (courseId === 'algorithms-cpp' || courseId === 'comp-prog-live') return Binary
   if (courseId === 'redes-cyber') return Network
   if (courseId === 'sql-cloud') return Database
   return BookOpen

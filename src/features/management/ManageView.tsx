@@ -18,6 +18,7 @@ import { dateKey, formatDate } from '../../utils/date'
 import { createId } from '../../utils/id'
 import { initials } from '../../utils/text'
 import { courseAttendanceRate, readClassTime } from '../../utils/attendance'
+import { safeLiveUrl } from '../learning/learningHelpers'
 import { ClassTimeFields } from './ClassTimeFields'
 import '../../styles/coordination-courses.css'
 
@@ -43,6 +44,7 @@ const fallbackCoursePeriod = '2026-II'
 export function ManageView({ user, workspace, commit, notify }: ManageViewProps) {
   const [tab, setTab] = useState<ManagementTab>('courses')
   const [editing, setEditing] = useState<string>()
+  const [editingModality, setEditingModality] = useState<'recorded' | 'live'>('live')
   const [query, setQuery] = useState('')
   const [block, setBlock] = useState('Todos')
   const [addingPeriod, setAddingPeriod] = useState(false)
@@ -106,21 +108,46 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
     const group = isCoordinator ? (course?.group ?? defaultCourseGroup) : String(data.get('group') ?? '').trim()
     const description = String(data.get('description') ?? '').trim()
     const instructor = instructors.find((item) => item.id === data.get('teacher'))
-    const startDate = String(data.get('startDate') ?? '')
-    const endDate = String(data.get('endDate') ?? '')
-    if (!startDate || !endDate || endDate < startDate) {
-      notify?.('La fecha de cierre debe ser igual o posterior al inicio.')
-      return
-    }
+    const modality = (String(data.get('modality') ?? editingModality) === 'recorded' ? 'recorded' : 'live') as
+      | 'recorded'
+      | 'live'
     if (!instructor && !course) {
       notify?.('Selecciona un instructor para crear el curso.')
       return
     }
     if (!name || (!isCoordinator && !group) || !description) return
-    const classTime = readClassTime(data)
-    if ('error' in classTime) {
-      notify?.(classTime.error)
-      return
+
+    let startDate: string | undefined
+    let endDate: string | undefined
+    let scheduleSummary: string | undefined
+    let durationWeeks: number | undefined
+    let livePlatform: string | undefined
+    let liveUrl: string | undefined
+
+    if (modality === 'live') {
+      startDate = String(data.get('startDate') ?? '')
+      endDate = String(data.get('endDate') ?? '')
+      if (!startDate || !endDate || endDate < startDate) {
+        notify?.('La fecha de cierre debe ser igual o posterior al inicio.')
+        return
+      }
+      const classTime = readClassTime(data)
+      if ('error' in classTime) {
+        notify?.(classTime.error)
+        return
+      }
+      scheduleSummary = classTime.summary
+      durationWeeks = Number(data.get('durationWeeks') ?? course?.durationWeeks ?? 10)
+      livePlatform = String(data.get('livePlatform') ?? '').trim() || undefined
+      const rawLiveUrl = String(data.get('liveUrl') ?? '').trim()
+      if (rawLiveUrl) {
+        const validUrl = safeLiveUrl(rawLiveUrl)
+        if (!validUrl) {
+          notify?.('El enlace de la clase debe ser una URL válida que empiece con https://')
+          return
+        }
+        liveUrl = validUrl
+      }
     }
 
     const next: Course = {
@@ -129,19 +156,24 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
       teacher: instructor?.name ?? course?.teacher ?? '',
       teacherId: instructor?.id ?? course?.teacherId,
       color: course?.color ?? 'teal',
+      modality,
+      livePlatform,
+      liveUrl,
       name,
       group,
       description,
       period: isCoordinator ? (course ? course.period : defaultCoursePeriod) : String(data.get('period') ?? fallbackCoursePeriod),
       startDate,
       endDate,
-      durationWeeks: Number(data.get('durationWeeks') ?? course?.durationWeeks ?? 16),
+      durationWeeks,
       evaluationMethod:
         String(data.get('evaluationMethod') ?? '').trim() ||
         course?.evaluationMethod ||
-        'Continua: Laboratorios + Proyecto + Examen',
-      scheduleSummary: classTime.summary,
-      nextEvaluationDate,
+        (modality === 'live'
+          ? 'Participación en vivo + Proyecto + Evaluación'
+          : 'Autoverificación interactiva + Evaluación final'),
+      scheduleSummary,
+      nextEvaluationDate: modality === 'live' ? nextEvaluationDate : undefined,
     }
     commit(`${course ? 'Actualizó' : 'Creó'} el curso «${name}»`, (current) => ({
       ...current,
@@ -275,7 +307,17 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
           />
         </label>
         {tab === 'courses' && canCreateCourse && (
-          <button className="p-button p-button-primary" onClick={() => setEditing(editing ? undefined : 'new')}>
+          <button
+            className="p-button p-button-primary"
+            onClick={() => {
+              if (editing) {
+                setEditing(undefined)
+              } else {
+                setEditingModality('live')
+                setEditing('new')
+              }
+            }}
+          >
             {editing ? 'Cancelar' : 'Crear curso'} {!editing && <Plus size={16} aria-hidden="true" />}
           </button>
         )}
@@ -346,41 +388,79 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                   </label>}
                 </div>
                 <div className="p-form-grid-3">
-                  <label htmlFor="course-start">
-                    Inicio
-                    <input id="course-start" type="date" name="startDate" defaultValue={course?.startDate ?? dateKey()} />
+                  <label htmlFor="course-modality">
+                    Modalidad
+                    <select
+                      id="course-modality"
+                      name="modality"
+                      value={editingModality}
+                      onChange={(e) => setEditingModality(e.target.value === 'recorded' ? 'recorded' : 'live')}
+                    >
+                      <option value="live">Clases en vivo (horario fijo)</option>
+                      <option value="recorded">Autoguiado (video y simulador)</option>
+                    </select>
                   </label>
-                  <label htmlFor="course-end">
-                    Cierre
-                    <input id="course-end" type="date" name="endDate" defaultValue={course?.endDate ?? dateKey()} />
-                  </label>
-                  <label htmlFor="course-eval-date">
-                    Próxima evaluación
-                    <input id="course-eval-date" type="date" name="nextEvaluationDate" defaultValue={course?.nextEvaluationDate ?? dateKey()} />
-                  </label>
-                </div>
-                <ClassTimeFields summary={course?.scheduleSummary} />
-                <div className="p-form-row-compact-lead">
-                  <label htmlFor="course-duration">
-                    Duración (semanas)
-                    <input
-                      id="course-duration"
-                      type="number"
-                      min={1}
-                      max={52}
-                      name="durationWeeks"
-                      defaultValue={course?.durationWeeks ?? 16}
-                    />
-                  </label>
+                  {editingModality === 'live' && (
+                    <label htmlFor="course-platform">
+                      Plataforma / Sala virtual
+                      <input
+                        id="course-platform"
+                        name="livePlatform"
+                        placeholder="Google Meet · Sala Hardware 102"
+                        defaultValue={course?.livePlatform ?? ''}
+                      />
+                    </label>
+                  )}
                   <label htmlFor="course-eval-method">
                     Método de evaluación sugerido
                     <input
                       id="course-eval-method"
                       name="evaluationMethod"
-                      defaultValue={course?.evaluationMethod ?? 'Continua: Laboratorios + Proyecto + Examen'}
+                      defaultValue={course?.evaluationMethod ?? 'Continua: Prácticas + Evaluación'}
                     />
                   </label>
                 </div>
+                {editingModality === 'live' && (
+                  <>
+                    <label htmlFor="course-live-url">
+                      Enlace de la clase en vivo (HTTPS)
+                      <input
+                        id="course-live-url"
+                        type="url"
+                        name="liveUrl"
+                        maxLength={500}
+                        placeholder="https://meet.google.com/... o https://zoom.us/j/..."
+                        defaultValue={course?.liveUrl ?? ''}
+                      />
+                    </label>
+                    <div className="p-form-grid-3">
+                      <label htmlFor="course-start">
+                        Inicio
+                        <input id="course-start" type="date" name="startDate" defaultValue={course?.startDate ?? dateKey()} />
+                      </label>
+                      <label htmlFor="course-end">
+                        Cierre
+                        <input id="course-end" type="date" name="endDate" defaultValue={course?.endDate ?? dateKey()} />
+                      </label>
+                      <label htmlFor="course-eval-date">
+                        Próxima evaluación
+                        <input id="course-eval-date" type="date" name="nextEvaluationDate" defaultValue={course?.nextEvaluationDate ?? dateKey()} />
+                      </label>
+                    </div>
+                    <ClassTimeFields summary={course?.scheduleSummary} />
+                    <label htmlFor="course-duration">
+                      Duración (semanas)
+                      <input
+                        id="course-duration"
+                        type="number"
+                        min={1}
+                        max={52}
+                        name="durationWeeks"
+                        defaultValue={course?.durationWeeks ?? 10}
+                      />
+                    </label>
+                  </>
+                )}
               </div>
 
               <div className="p-form-col--stretch">
@@ -588,6 +668,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
       {tab === 'courses' && (
         <div className="p-card p-roster">
           {courses.map((item) => {
+            const isLive = (item.modality ?? 'recorded') === 'live'
             const attRows = workspace.attendance.filter((a) => a.courseId === item.id)
             const rate = courseAttendanceRate(attRows)
             const avgAtt = rate !== null ? `${rate}%` : 'sin datos'
@@ -599,17 +680,30 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                 <div className="p-list-copy">
                   <strong>
                     {item.name}{' '}
+                    <span className="p-badge">{isLive ? 'En vivo' : 'Autoguiado'}</span>{' '}
                     {!isCoordinator && <span className="p-badge tone-soft-accent">{item.period ?? fallbackCoursePeriod}</span>}{' '}
-                    <span className="p-badge">Asistencia {avgAtt}</span>
+                    {isLive && <span className="p-badge">Asistencia {avgAtt}</span>}
                   </strong>
                   <small>
                     {isCoordinator ? <><code className="p-coord-code">{item.id}</code> · </> : `${item.group} · `}
                     {item.teacher} ·{' '}
-                    {item.startDate ? `${formatDate(item.startDate)} → ${formatDate(item.endDate ?? item.startDate)}` : 'Fechas por definir'}
-                    {item.nextEvaluationDate ? ` · Evaluación: ${formatDate(item.nextEvaluationDate)}` : ''}
+                    {isLive
+                      ? item.startDate
+                        ? `${formatDate(item.startDate)} → ${formatDate(item.endDate ?? item.startDate)}`
+                        : 'Fechas por definir'
+                      : 'A tu ritmo · Acceso 24/7'}
+                    {isLive && item.nextEvaluationDate ? ` · Evaluación: ${formatDate(item.nextEvaluationDate)}` : ''}
                   </small>
                 </div>
-                <button type="button" className="p-button p-button-short p-coord-edit" aria-label={isCoordinator ? `Editar ${item.name}` : undefined} onClick={() => setEditing(item.id)}>
+                <button
+                  type="button"
+                  className="p-button p-button-short p-coord-edit"
+                  aria-label={isCoordinator ? `Editar ${item.name}` : undefined}
+                  onClick={() => {
+                    setEditingModality(item.modality ?? 'recorded')
+                    setEditing(item.id)
+                  }}
+                >
                   {isCoordinator && <Pencil size={15} aria-hidden="true" />}
                   {canCreateCourse ? 'Editar' : 'Fecha evaluación'}
                 </button>

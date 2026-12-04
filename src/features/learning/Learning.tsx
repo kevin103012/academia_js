@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Award, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Clock3, Search } from 'lucide-react'
+import { Award, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Clock3, PlayCircle, Radio, Search } from 'lucide-react'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { completedLessonCount, courseMaterial } from '../../services'
 import type { DemoUser } from '../../types/auth'
@@ -9,7 +9,7 @@ import { courseAttendanceRate } from '../../utils/attendance'
 import { formatDate } from '../../utils/date'
 import { normalizeSearchText } from '../../utils/text'
 import { CourseDetail } from './CourseDetail'
-import { courseIcon } from './learningHelpers'
+import { courseIcon, courseLivePlatform, courseModality } from './learningHelpers'
 import '../../styles/learning.css'
 import '../../styles/coordination-learning.css'
 
@@ -129,7 +129,7 @@ export default function Learning({
           </h1>
           <p>
             {canLearn
-              ? 'Revisa horarios, fechas y método de evaluación antes de matricularte. Cada lección incluye video y ejercicios.'
+              ? 'Explora cursos autoguiados a tu ritmo (video y simulador) y cursos con clases en vivo en horario programado.'
               : isCoordinator
                 ? 'Consulta los horarios, evaluaciones, asistencia y contenido de cada curso.'
                 : 'Explora los cursos, sus horarios, fechas de evaluación, promedio de asistencia y contenido editable.'}
@@ -188,7 +188,9 @@ export default function Learning({
           {collection === 'certificates' ? <Award aria-hidden="true" /> : <BookOpen aria-hidden="true" />}
           <h2>
             {normalizedQuery || categoryFilter !== 'all'
-              ? 'No encontramos cursos en esta categoría'
+              ? collection === 'certificates'
+                ? 'Aún no tienes certificados en esta categoría'
+                : 'No encontramos cursos en esta categoría'
               : collection === 'certificates'
                 ? 'Aún no tienes certificados'
                 : 'Aún no hay cursos aquí'}
@@ -229,9 +231,11 @@ export default function Learning({
               const Icon = courseIcon(item.id)
               const entry = canLearn ? progress[item.id] : undefined
               const lessons = courseMaterial(item.id).lessons
+              const totalMinutes = lessons.reduce((sum, lesson) => sum + lesson.minutes, 0)
               const completed = completedLessonCount(item.id, entry)
               const categoryMeta = courseCategories.find((c) => c.id === item.category)
               const avgAtt = showAttendanceAverage ? courseAttendanceAverage(item.id) : null
+              const isLive = courseModality(item) === 'live'
               return (
                 <li key={item.id}>
                   <button
@@ -247,18 +251,41 @@ export default function Learning({
                       <span className="learn-course-headline">
                         <strong>{item.name}</strong>
                         {categoryMeta && <span className="p-badge tone-soft-accent">{categoryMeta.shortLabel}</span>}
-                        {item.durationWeeks && <span className="p-badge">{item.durationWeeks} {isCoordinator ? (item.durationWeeks === 1 ? 'semana' : 'semanas') : 'sem'}</span>}
-                        {avgAtt && <span className="p-badge">Asistencia {avgAtt}</span>}
+                        <span className={`p-badge${isLive ? ' l-badge-live' : ''}`}>
+                          {isLive ? 'Clases en vivo' : 'Autoguiado'}
+                        </span>
+                        {isLive && item.durationWeeks && (
+                          <span className="p-badge">
+                            {item.durationWeeks} {isCoordinator ? (item.durationWeeks === 1 ? 'semana' : 'semanas') : 'sem'}
+                          </span>
+                        )}
+                        {avgAtt && isLive && <span className="p-badge">Asistencia {avgAtt}</span>}
                       </span>
                       <span className="learn-course-description">{item.description}</span>
                       <span className="learn-course-meta">
-                        <CalendarDays size={13} aria-hidden="true" />{' '}
-                        {item.startDate && item.endDate
-                          ? `${formatDate(item.startDate)} — ${formatDate(item.endDate)}`
-                          : isCoordinator ? 'Fechas por confirmar' : 'Periodo 2026-II'}{' '}
-                        <span aria-hidden="true">·</span> <Clock3 size={13} aria-hidden="true" />{' '}
-                        {item.scheduleSummary ?? 'Horario por confirmar'} <span aria-hidden="true">·</span>{' '}
-                        {isCoordinator ? <code className="learn-coordinator-code">{item.id}</code> : item.group} <span aria-hidden="true">·</span> {item.teacher}
+                        {isLive ? (
+                          <>
+                            <CalendarDays size={13} aria-hidden="true" />{' '}
+                            {item.startDate && item.endDate
+                              ? `${formatDate(item.startDate)} — ${formatDate(item.endDate)}`
+                              : 'Fechas por confirmar'}{' '}
+                            <span aria-hidden="true">·</span> <Clock3 size={13} aria-hidden="true" />{' '}
+                            {item.scheduleSummary ?? 'Horario por confirmar'} <span aria-hidden="true">·</span>{' '}
+                            <Radio size={13} aria-hidden="true" /> {courseLivePlatform(item)}{' '}
+                            <span aria-hidden="true">·</span>{' '}
+                            {isCoordinator ? <code className="learn-coordinator-code">{item.id}</code> : item.group}{' '}
+                            <span aria-hidden="true">·</span> {item.teacher}
+                          </>
+                        ) : (
+                          <>
+                            <PlayCircle size={13} aria-hidden="true" /> A tu ritmo · Acceso 24/7{' '}
+                            <span aria-hidden="true">·</span> <Clock3 size={13} aria-hidden="true" />{' '}
+                            {lessons.length} {lessons.length === 1 ? 'lección' : 'lecciones'} ({totalMinutes} min){' '}
+                            <span aria-hidden="true">·</span>{' '}
+                            {isCoordinator ? <code className="learn-coordinator-code">{item.id}</code> : item.group}{' '}
+                            <span aria-hidden="true">·</span> {item.teacher}
+                          </>
+                        )}
                       </span>
                     </span>
                     <span className="learn-course-status">
@@ -266,6 +293,12 @@ export default function Learning({
                         <span>
                           <Award aria-hidden="true" size={15} /> {formatDate(entry.certifiedAt)}
                         </span>
+                      ) : isLive ? (
+                        entry?.enrolled ? (
+                          <span className="l-live-enrolled-tag">Inscrito · Horario fijo</span>
+                        ) : (
+                          <span>Sesiones en vivo · {isCoordinator ? 'Ver curso' : 'Ver horario'}</span>
+                        )
                       ) : entry?.enrolled ? (
                         <>
                           <span>

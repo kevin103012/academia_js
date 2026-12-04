@@ -10,6 +10,11 @@ interface LessonWorkbenchProps {
   canLearn: boolean
   lessonDone: boolean
   onCompleteLesson: () => void
+  onAutoVerify?: () => void
+  hasNextLesson?: boolean
+  onNextLesson?: () => void
+  readyForAssessment?: boolean
+  onOpenAssessment?: () => void
 }
 
 type GateKind = 'AND' | 'OR' | 'NAND' | 'XOR'
@@ -29,6 +34,11 @@ export function LessonWorkbench({
   canLearn,
   lessonDone,
   onCompleteLesson,
+  onAutoVerify,
+  hasNextLesson,
+  onNextLesson,
+  readyForAssessment,
+  onOpenAssessment,
 }: LessonWorkbenchProps) {
   const [showHint, setShowHint] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -53,6 +63,12 @@ export function LessonWorkbench({
     hooks: 'ui-state',
   })
 
+  function triggerAutoComplete() {
+    if (canLearn && !lessonDone) {
+      ;(onAutoVerify ?? onCompleteLesson)()
+    }
+  }
+
   function verifyCircuit() {
     const out = evalGate(gate, inputA, inputB)
     if (lessonId === 'circuit-materials' || lessonId === 'fpga-nand') {
@@ -63,6 +79,7 @@ export function LessonWorkbench({
           ? 'PASS: Compuerta NAND verificada — (A=1, B=1) entrega 0.0 V y apaga el LED.'
           : 'Ajusta a compuerta NAND con A=1 y B=1 para observar la salida en bajo (0).',
       )
+      if (ok) triggerAutoComplete()
       return
     }
     if (lessonId === 'circuit-evidence') {
@@ -73,6 +90,7 @@ export function LessonWorkbench({
           ? `PASS: Detector XOR verificado — discrepancia (${inputA}, ${inputB}) genera 4.9 V.`
           : 'Selecciona compuerta XOR y entradas distintas (1 y 0) para disparar la señal.',
       )
+      if (ok) triggerAutoComplete()
       return
     }
     const ok = gate === 'AND' && inputA === 1 && inputB === 1 && out === 1
@@ -82,6 +100,7 @@ export function LessonWorkbench({
         ? 'PASS: Circuito cerrado verificado — 4.9 V en salida y 9.1 mA en carga LED.'
         : 'Configura compuerta AND con A=1 y B=1 para completar el lazo de conducción.',
     )
+    if (ok) triggerAutoComplete()
   }
 
   function applyRowOp(op: 'elim-r2' | 'norm-r1' | 'elim-r1' | 'reset') {
@@ -126,6 +145,7 @@ export function LessonWorkbench({
         ? `PASS: Gauss-Jordan completado — x₁ = ${matrix[0][2]}, x₂ = ${matrix[1][2]} (Rango = 2).`
         : 'Aplica las operaciones por fila hasta reducir la submatriz izquierda a la identidad I₂.',
     )
+    if (isIdentity) triggerAutoComplete()
   }
 
   function verifyArchitecture() {
@@ -136,6 +156,7 @@ export function LessonWorkbench({
         ? 'PASS (3/3): Contratos TypeScript puros, I/O aislado en services/ y estado React vía hooks/.'
         : 'Revisa el rol de cada carpeta: evita exponer I/O directo dentro de hooks o tipos.',
     )
+    if (ok) triggerAutoComplete()
   }
 
   const out = evalGate(gate, inputA, inputB)
@@ -356,12 +377,19 @@ export function LessonWorkbench({
         </div>
       )}
 
-      {statusMsg && (
-        <div className={`learn-workbench__status ${verified ? 'is-pass' : 'is-warn'}`} role="status">
-          <span>{statusMsg}</span>
-          {verified && canLearn && !lessonDone && (
-            <button type="button" className="ai-mini-btn tone-accent" onClick={onCompleteLesson}>
-              <CheckCircle2 size={14} aria-hidden="true" /> Completar lección
+      {(statusMsg || (canLearn && lessonDone)) && (
+        <div className={`learn-workbench__status ${verified || lessonDone ? 'is-pass' : 'is-warn'}`} role="status">
+          <span>
+            <CheckCircle2 size={14} aria-hidden="true" /> {statusMsg || 'Práctica verificada y lección completada.'}
+          </span>
+          {(verified || lessonDone) && hasNextLesson && onNextLesson && (
+            <button type="button" className="learn-action" onClick={onNextLesson}>
+              Siguiente lección →
+            </button>
+          )}
+          {(verified || lessonDone) && !hasNextLesson && readyForAssessment && onOpenAssessment && (
+            <button type="button" className="learn-action" onClick={onOpenAssessment}>
+              Ir a evaluación final →
             </button>
           )}
         </div>

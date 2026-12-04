@@ -353,6 +353,22 @@ w_next = w - η · ∇L(w)   (η = learning rate)`,
         labGoal: 'Reduce el sistema a I₂ para obtener el punto crítico [x₁=2, x₂=1].',
         labHint: 'Aplica R₂ ← R₂ - 2·R₁, luego normaliza R₁ y limpia hacia arriba.',
       },
+      {
+        id: 'calc-jacobian',
+        title: 'Matrices jacobianas y multiplicadores de Lagrange',
+        summary: 'Evalúa restricciones de optimización y puntos silla en múltiples variables.',
+        minutes: 9,
+        videoTitle: 'Jacobianos y curvatura local',
+        videoUrl: 'https://www.youtube.com/watch?v=IHZwWFHWa-w',
+        videoDuration: '14:20',
+        reading: [
+          'La matriz jacobiana recopila todas las derivadas parciales de primer orden de una función vectorial.',
+        ],
+        exercise: 'Analiza el sistema lineal en el panel.',
+        labKind: 'matrix',
+        labGoal: 'Completa la reducción del sistema para comprobar independencia lineal.',
+        labHint: 'Reduce filas hasta dejar la matriz identidad.',
+      },
     ],
     questions: [
       { prompt: '¿Hacia dónde apunta el negativo del gradiente (-∇f)?', options: ['Dirección de máximo descenso local', 'Dirección ortogonal fija al eje X', 'Siempre hacia infinito'], answer: 0, explanation: 'Por eso el descenso de gradiente actualiza los pesos restando η·∇L.' },
@@ -385,6 +401,22 @@ export class EnrollCourseUseCase {
         labKind: 'architecture',
         labGoal: 'Alinea contratos, servicios I/O y capa reactiva sin fugas.',
         labHint: 'Asegúrate de mantener contratos puros en types/ y el acceso a datos en services/.',
+      },
+      {
+        id: 'nest-events',
+        title: 'Colas de eventos, CQRS e idempotencia',
+        summary: 'Desacopla comandos asíncronos entre microservicios con reintentos seguros.',
+        minutes: 9,
+        videoTitle: 'Mensajería asíncrona entre servicios',
+        videoUrl: 'https://www.youtube.com/watch?v=GC-KD7XpG5w',
+        videoDuration: '06:10',
+        reading: [
+          'Un consumidor idempotente procesa eventos duplicados sin corromper saldos ni registros.',
+        ],
+        exercise: 'Verifica la separación entre adaptadores y contratos.',
+        labKind: 'architecture',
+        labGoal: 'Valida las 3 capas antes de conectar el broker.',
+        labHint: 'Mantén los adaptadores de cola dentro de services/.',
       },
     ],
     questions: [
@@ -443,6 +475,43 @@ export class EnrollCourseUseCase {
       { prompt: '¿Qué estructura optimiza la extracción del siguiente nodo mínimo en Dijkstra?', options: ['Pila LIFO simple', 'Min-Heap / priority_queue', 'Lista enlazada sin ordenar'], answer: 1, explanation: 'Un min-heap extrae el vértice mínimo en O(log V).' },
     ],
   },
+  'comp-prog-live': {
+    lessons: [
+      {
+        id: 'cp-backtracking',
+        title: 'Patrones de backtracking, poda alfa-beta y dos punteros',
+        summary: 'Optimiza búsquedas exhaustivas y ventanas deslizantes en rondas cronometradas en vivo.',
+        minutes: 90,
+        videoTitle: 'Sesión sincrónica: Poda y dos punteros',
+        videoUrl: 'https://www.youtube.com/watch?v=PFDu9oVAE-g',
+        reading: [
+          'En problemas de entrevista técnica, identificar invariantes de monotonicidad permite bajar de O(n²) a O(n) con dos punteros.',
+        ],
+        exercise: 'Verifica la separación entre modelos de grafo y estado en React.',
+        labKind: 'architecture',
+        labGoal: 'Confirma separación modular para el juez cronometrado.',
+        labHint: 'Separa contratos en types/ y lógica en services/.',
+      },
+      {
+        id: 'cp-graphs',
+        title: 'Grafos dirigidos, orden topológico y detección de ciclos',
+        summary: 'Resuelve dependencias DAG mediante algoritmo de Kahn y simulación en vivo con el docente.',
+        minutes: 90,
+        videoTitle: 'Sesión sincrónica: Orden topológico y BFS',
+        videoUrl: 'https://www.youtube.com/watch?v=PFDu9oVAE-g',
+        reading: [
+          'El algoritmo de Kahn mantiene grados de entrada y una cola FIFO para resolver prerequisitos en O(V + E).',
+        ],
+        exercise: 'Completa la comprobación de capas antes de la sesión práctica.',
+        labKind: 'architecture',
+        labGoal: 'Valida las 3 capas del simulador.',
+        labHint: 'Los hooks consumen servicios; nunca acceden directo a storage.',
+      },
+    ],
+    questions: [
+      { prompt: '¿Cuál es la complejidad del algoritmo de Kahn usando cola y lista de adyacencia?', options: ['O(V + E)', 'O(V³)', 'O(2^V)'], answer: 0, explanation: 'Cada vértice y cada arista se procesan exactamente una vez.' },
+    ],
+  },
   'redes-cyber': {
     lessons: [
       {
@@ -494,6 +563,22 @@ export class EnrollCourseUseCase {
         labKind: 'architecture',
         labGoal: 'Alinea contratos de configuración, capa de servicios de red y UI reactiva.',
         labHint: 'Separa la validación de reglas en services/ antes de exponer estado.',
+      },
+      {
+        id: 'net-wireshark',
+        title: 'Inspección de paquetes TCP/TLS y endurecimiento SSH',
+        summary: 'Diagnostica handshakes en Wireshark y refuerza servidores Linux con llaves Ed25519.',
+        minutes: 9,
+        videoTitle: 'Diagnóstico TCP y hardening Linux',
+        videoUrl: 'https://www.youtube.com/watch?v=dYfOFVdhvB4',
+        videoDuration: '07:40',
+        reading: [
+          'Capturar trazas TCP revela retransmisiones, resets y cuellos de latencia sin modificar la aplicación.',
+        ],
+        exercise: 'Valida la separación de capas.',
+        labKind: 'architecture',
+        labGoal: 'Confirma separación modular de políticas e interfaces.',
+        labHint: 'Mantén las reglas de seguridad aisladas en services/.',
       },
     ],
     questions: [
