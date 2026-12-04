@@ -8,6 +8,7 @@ export interface DemoUser {
   roleLabel: string
   initials: string
   academicBlock?: string
+  avatarUrl?: string
 }
 
 export type AuthFailureReason = 'pending_approval' | 'rejected' | 'invalid_credentials'

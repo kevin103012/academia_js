@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { env } from '../../../config/env'
 import { LoadingMark } from '../../../components/ui/LoadingMark'
 import { SparksEmblem } from '../../../components/ui/SparksLogo'
+import { UserAvatar } from '../../../components/ui/UserAvatar'
 import { useAuth } from '../../../hooks/useAuth'
 import { useInboxUnread } from '../../../hooks/useInboxUnread'
 import { useUnreadMessages } from '../../../hooks/useUnreadMessages'
@@ -340,9 +341,7 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
               {visibleNotices(user, workspace).length > 0 && <span />}
             </button>
             <div className="p-user">
-              <span className="p-avatar" aria-hidden="true">
-                {user.initials}
-              </span>
+              <UserAvatar name={user.name} initials={user.initials} avatarUrl={user.avatarUrl} size="sm" decorative />
               <div>
                 <strong>{user.name}</strong>
                 <small>{user.roleLabel}</small>

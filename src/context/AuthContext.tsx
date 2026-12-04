@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AuthContext } from '../hooks/useAuth'
 import { authService } from '../services'
+import { localStore } from '../services/storage/localStore'
 import type {
   AccessRequestSubmission,
   DemoUser,
@@ -16,6 +17,7 @@ export interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<DemoUser | null>
   signInDetailed: (email: string, password: string) => Promise<SignInResult>
   submitAccessRequest: (payload: AccessRequestSubmission) => Promise<SubmitAccessRequestResult>
+  updateUserProfile: (patch: Partial<DemoUser>) => void
   signOut: () => Promise<void>
 }
 
@@ -62,13 +64,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authService.submitAccessRequest(payload)
   }, [])
 
+  const updateUserProfile = useCallback((patch: Partial<DemoUser>) => {
+    setUser((current) => {
+      if (!current) return current
+      const next = { ...current, ...patch }
+      localStore.setJson('juniors-sparks:session-user:v2', next)
+      return next
+    })
+  }, [])
+
   const signOut = useCallback(async () => {
     await authService.signOut()
     setUser(null)
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, status, signIn, signInDetailed, submitAccessRequest, signOut }}>
+    <AuthContext.Provider value={{ user, status, signIn, signInDetailed, submitAccessRequest, updateUserProfile, signOut }}>
       {children}
     </AuthContext.Provider>
   )

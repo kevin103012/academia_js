@@ -1,5 +1,7 @@
 import { env } from '../../config/env'
 import type { DemoRole, DemoUser } from '../../types/auth'
+import { safeAvatarUrl } from '../../utils/avatar'
+import { initials } from '../../utils/text'
 import { localStore } from '../storage/localStore'
 import { getSupabaseClient } from '../supabase/supabaseClient'
 
@@ -15,6 +17,7 @@ export interface UserProfileDetails {
   fullName: string
   email: string
   initials: string
+  avatarUrl?: string
   role: DemoRole
   roleLabel: string
   academicBlock: string
@@ -29,7 +32,7 @@ export interface UserProfileDetails {
 
 const PROFILE_CACHE_PREFIX = 'junior-sparks:profile:v1:'
 const DIRECTORY_CACHE_KEY = 'junior-sparks:profile-directory:v1'
-const profileColumns = 'id,full_name,initials,role,role_label,academic_block,institution,bio,social_links,public_activities,is_profile_public'
+const profileColumns = 'id,full_name,initials,avatar_url,role,role_label,academic_block,institution,bio,social_links,public_activities,is_profile_public'
 
 function defaultProfileFromUser(user: DemoUser): UserProfileDetails {
   return {
@@ -37,6 +40,7 @@ function defaultProfileFromUser(user: DemoUser): UserProfileDetails {
     fullName: user.name,
     email: user.email,
     initials: user.initials,
+    avatarUrl: safeAvatarUrl(user.avatarUrl),
     role: user.role,
     roleLabel: user.roleLabel,
     academicBlock: user.role === 'student' ? 'Ing. de Sistemas · Ciclo III' : 'Facultad de Sistemas',
@@ -120,6 +124,7 @@ function mapRowToProfile(
     fullName: String(row.full_name ?? ''),
     email: String(row.email ?? ''),
     initials: String(row.initials ?? 'US'),
+    avatarUrl: safeAvatarUrl(row.avatar_url as string | null | undefined),
     role: (row.role as DemoRole) ?? 'student',
     roleLabel: String(row.role_label ?? 'Estudiante'),
     academicBlock: String(row.academic_block ?? 'Ing. de Sistemas · Ciclo III'),
@@ -171,29 +176,36 @@ export const profileService = {
   },
 
   async saveProfile(profile: UserProfileDetails): Promise<UserProfileDetails> {
+    const validAvatar = safeAvatarUrl(profile.avatarUrl)
+    const nextProfile: UserProfileDetails = {
+      ...profile,
+      initials: initials(profile.fullName) || profile.initials || 'US',
+      avatarUrl: validAvatar,
+    }
     const supabase = env.hasSupabase ? getSupabaseClient() : null
     if (supabase) {
       const { error } = await supabase
         .from('profiles')
         .update({
-          full_name: profile.fullName,
-          institution: profile.institution,
-          bio: profile.bio,
-          social_links: profile.socialLinks,
-          public_activities: profile.publicActivities,
-          is_profile_public: profile.isProfilePublic,
+          full_name: nextProfile.fullName,
+          avatar_url: validAvatar ?? null,
+          institution: nextProfile.institution,
+          bio: nextProfile.bio,
+          social_links: nextProfile.socialLinks,
+          public_activities: nextProfile.publicActivities,
+          is_profile_public: nextProfile.isProfilePublic,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', profile.id)
+        .eq('id', nextProfile.id)
       if (error) throw new Error('No se pudo guardar tu perfil en el campus.')
     }
-    localStore.setJson(`${PROFILE_CACHE_PREFIX}${profile.id}`, profile)
-    if (!supabase && profile.role === 'student') {
+    localStore.setJson(`${PROFILE_CACHE_PREFIX}${nextProfile.id}`, nextProfile)
+    if (!supabase && nextProfile.role === 'student') {
       const baseDirectory = localStore.getJson<UserProfileDetails[]>(DIRECTORY_CACHE_KEY) ?? fallbackDirectory
-      const rest = baseDirectory.filter((item) => item.id !== profile.id)
-      localStore.setJson(DIRECTORY_CACHE_KEY, [profile, ...rest])
+      const rest = baseDirectory.filter((item) => item.id !== nextProfile.id)
+      localStore.setJson(DIRECTORY_CACHE_KEY, [nextProfile, ...rest])
     }
-    return profile
+    return nextProfile
   },
 
   async savePreferences(userId: string, prefs: { theme?: string; language?: string }): Promise<void> {
