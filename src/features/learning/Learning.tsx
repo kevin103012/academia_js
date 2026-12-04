@@ -5,11 +5,13 @@ import { completedLessonCount, courseMaterial } from '../../services'
 import type { DemoUser } from '../../types/auth'
 import type { LearningEntry, LearningProgress } from '../../types/learning'
 import { courseCategories, type Commit, type Course, type CourseCategoryId, type Workspace } from '../../types/workspace'
+import { courseAttendanceRate } from '../../utils/attendance'
 import { formatDate } from '../../utils/date'
 import { normalizeSearchText } from '../../utils/text'
 import { CourseDetail } from './CourseDetail'
 import { courseIcon } from './learningHelpers'
 import '../../styles/learning.css'
+import '../../styles/coordination-learning.css'
 
 type LearningProps = {
   user?: DemoUser
@@ -53,6 +55,8 @@ export default function Learning({
   const [currentPage, setCurrentPage] = useState(1)
   const activeId = selection.source === initialCourse ? selection.courseId : initialCourse
   const course = courses.find((item) => item.id === activeId)
+  const isCoordinator = user?.role === 'coordinator'
+  const searchLabel = isCoordinator ? 'Buscar por curso, código o categoría' : 'Buscar cursos o categoría'
   const catalogHeading = useRef<HTMLHeadingElement>(null)
   const returnToCatalog = useRef(false)
 
@@ -98,7 +102,7 @@ export default function Learning({
     const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter
     const catMeta = courseCategories.find((c) => c.id === item.category)
     const matchesQuery = normalizeSearchText(
-      `${item.name} ${item.teacher} ${item.group} ${catMeta?.label ?? ''}`,
+      `${item.name} ${item.teacher} ${isCoordinator ? item.id : item.group} ${catMeta?.label ?? ''}`,
     ).includes(normalizedQuery)
     return matchesCollection && matchesCategory && matchesQuery
   })
@@ -110,14 +114,14 @@ export default function Learning({
   const showAttendanceAverage = user?.role === 'coordinator' || user?.role === 'admin' || user?.role === 'teacher'
 
   function courseAttendanceAverage(courseId: string): string | null {
-    const rows = (workspace?.attendance ?? []).filter((a) => a.courseId === courseId)
-    if (!rows.length) return null
-    const attended = rows.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-    return `${Math.round((attended / rows.length) * 100)}%`
+    const rate = courseAttendanceRate(
+      (workspace?.attendance ?? []).filter((a) => a.courseId === courseId),
+    )
+    return rate === null ? null : `${rate}%`
   }
 
   return (
-    <section className="learn-root" aria-labelledby="learn-catalog-heading">
+    <section className={`learn-root${isCoordinator ? ' learn-coordinator' : ''}`} aria-labelledby="learn-catalog-heading">
       <header className="learn-header">
         <div>
           <h1 ref={catalogHeading} tabIndex={-1} id="learn-catalog-heading">
@@ -126,7 +130,9 @@ export default function Learning({
           <p>
             {canLearn
               ? 'Revisa horarios, fechas y método de evaluación antes de matricularte. Cada lección incluye video y ejercicios.'
-              : 'Explora los cursos, sus horarios, fechas de evaluación, promedio de asistencia y contenido editable.'}
+              : isCoordinator
+                ? 'Consulta los horarios, evaluaciones, asistencia y contenido de cada curso.'
+                : 'Explora los cursos, sus horarios, fechas de evaluación, promedio de asistencia y contenido editable.'}
           </p>
         </div>
         <div className="learn-toolbar">
@@ -145,8 +151,8 @@ export default function Learning({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar cursos o categoría"
-              aria-label="Buscar cursos o categoría"
+              placeholder={searchLabel}
+              aria-label={searchLabel}
             />
           </label>
         </div>
@@ -241,7 +247,7 @@ export default function Learning({
                       <span className="learn-course-headline">
                         <strong>{item.name}</strong>
                         {categoryMeta && <span className="p-badge tone-soft-accent">{categoryMeta.shortLabel}</span>}
-                        {item.durationWeeks && <span className="p-badge">{item.durationWeeks} sem</span>}
+                        {item.durationWeeks && <span className="p-badge">{item.durationWeeks} {isCoordinator ? (item.durationWeeks === 1 ? 'semana' : 'semanas') : 'sem'}</span>}
                         {avgAtt && <span className="p-badge">Asistencia {avgAtt}</span>}
                       </span>
                       <span className="learn-course-description">{item.description}</span>
@@ -249,10 +255,10 @@ export default function Learning({
                         <CalendarDays size={13} aria-hidden="true" />{' '}
                         {item.startDate && item.endDate
                           ? `${formatDate(item.startDate)} — ${formatDate(item.endDate)}`
-                          : 'Periodo 2026-II'}{' '}
+                          : isCoordinator ? 'Fechas por confirmar' : 'Periodo 2026-II'}{' '}
                         <span aria-hidden="true">·</span> <Clock3 size={13} aria-hidden="true" />{' '}
                         {item.scheduleSummary ?? 'Horario por confirmar'} <span aria-hidden="true">·</span>{' '}
-                        {item.group} <span aria-hidden="true">·</span> {item.teacher}
+                        {isCoordinator ? <code className="learn-coordinator-code">{item.id}</code> : item.group} <span aria-hidden="true">·</span> {item.teacher}
                       </span>
                     </span>
                     <span className="learn-course-status">
@@ -268,7 +274,7 @@ export default function Learning({
                           <progress value={completed} max={lessons.length} aria-label={`Progreso de ${item.name}`} />
                         </>
                       ) : (
-                        <span>{lessons.length} {lessons.length === 1 ? 'lección' : 'lecciones'} · Ver info</span>
+                        <span>{lessons.length} {lessons.length === 1 ? 'lección' : 'lecciones'} · {isCoordinator ? 'Ver curso' : 'Ver info'}</span>
                       )}
                     </span>
                     <ChevronRight className="learn-catalog-arrow" aria-hidden="true" size={19} />

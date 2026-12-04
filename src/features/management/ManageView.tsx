@@ -1,4 +1,4 @@
-import { BookOpen, Check, Clock3, KeyRound, Plus, Search, Trash2, UserCheck, UsersRound, X } from 'lucide-react'
+import { BookOpen, Check, Clock3, KeyRound, Pencil, Plus, Search, Trash2, UserCheck, UsersRound, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { env } from '../../config/env'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
@@ -17,6 +17,9 @@ import {
 import { dateKey, formatDate } from '../../utils/date'
 import { createId } from '../../utils/id'
 import { initials } from '../../utils/text'
+import { courseAttendanceRate, readClassTime } from '../../utils/attendance'
+import { ClassTimeFields } from './ClassTimeFields'
+import '../../styles/coordination-courses.css'
 
 interface ManageViewProps {
   user: DemoUser
@@ -33,6 +36,9 @@ const tabs = [
   { value: 'periods' as const, label: 'Periodos', icon: <Clock3 size={16} aria-hidden="true" /> },
   { value: 'requests' as const, label: 'Solicitudes', icon: <UserCheck size={16} aria-hidden="true" /> },
 ]
+const coordinatorTabs = [tabs[0], { ...tabs[1], label: 'Estudiantes' }]
+const defaultCourseGroup = 'Ing. de Sistemas · Ciclo III'
+const fallbackCoursePeriod = '2026-II'
 
 export function ManageView({ user, workspace, commit, notify }: ManageViewProps) {
   const [tab, setTab] = useState<ManagementTab>('courses')
@@ -47,19 +53,21 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
   const isAdmin = user.role === 'admin'
   const isCoordinator = user.role === 'coordinator'
   const canCreateCourse = isAdmin || isCoordinator
-  const visibleTabs = isAdmin ? tabs : tabs.filter((item) => item.value === 'courses' || (isCoordinator && item.value === 'students'))
+  const visibleTabs = isCoordinator ? coordinatorTabs : tabs
   const course = workspace.courses.find((item) => item.id === editing)
   const requests = workspace.accessRequests ?? []
   const periods = workspace.periods ?? []
   const editingPeriod = periods.find((period) => period.id === editingPeriodId)
+  const defaultCoursePeriod = periods[0]?.id ?? fallbackCoursePeriod
   const blocks = ['Todos', ...new Set(workspace.students.map((student) => student.group))]
   const matches = (value: string) => value.toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es'))
 
   const courses = workspace.courses.filter(
-    (item) => (canCreateCourse || teachesCourse(user, item)) && matches(`${item.name} ${item.group} ${item.period ?? ''}`),
+    (item) => (canCreateCourse || teachesCourse(user, item)) && matches(isCoordinator
+      ? `${item.name} ${item.id}` : `${item.name} ${item.group} ${item.period ?? ''}`),
   )
   const students = workspace.students.filter(
-    (item) => (block === 'Todos' || item.group === block) && matches(`${item.name} ${item.group}`),
+    (item) => isCoordinator ? matches(`${item.name} ${item.id}`) : (block === 'Todos' || item.group === block) && matches(`${item.name} ${item.group}`),
   )
   const filteredRequests = requests.filter((req) => matches(`${req.name} ${req.email} ${req.group} ${req.roleLabel}`))
 
@@ -95,7 +103,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
     }
 
     const name = String(data.get('name') ?? '').trim()
-    const group = String(data.get('group') ?? '').trim()
+    const group = isCoordinator ? (course?.group ?? defaultCourseGroup) : String(data.get('group') ?? '').trim()
     const description = String(data.get('description') ?? '').trim()
     const instructor = instructors.find((item) => item.id === data.get('teacher'))
     const startDate = String(data.get('startDate') ?? '')
@@ -108,7 +116,12 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
       notify?.('Selecciona un instructor para crear el curso.')
       return
     }
-    if (!name || !group || !description) return
+    if (!name || (!isCoordinator && !group) || !description) return
+    const classTime = readClassTime(data)
+    if ('error' in classTime) {
+      notify?.(classTime.error)
+      return
+    }
 
     const next: Course = {
       id: course?.id ?? createId(),
@@ -119,7 +132,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
       name,
       group,
       description,
-      period: String(data.get('period') ?? '2026-II'),
+      period: isCoordinator ? (course ? course.period : defaultCoursePeriod) : String(data.get('period') ?? fallbackCoursePeriod),
       startDate,
       endDate,
       durationWeeks: Number(data.get('durationWeeks') ?? course?.durationWeeks ?? 16),
@@ -127,10 +140,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
         String(data.get('evaluationMethod') ?? '').trim() ||
         course?.evaluationMethod ||
         'Continua: Laboratorios + Proyecto + Examen',
-      scheduleSummary:
-        String(data.get('scheduleSummary') ?? '').trim() ||
-        course?.scheduleSummary ||
-        'Mar y Jue · 09:00 - 11:15',
+      scheduleSummary: classTime.summary,
       nextEvaluationDate,
     }
     commit(`${course ? 'Actualizó' : 'Creó'} el curso «${name}»`, (current) => ({
@@ -224,15 +234,15 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
   const pendingCount = requests.filter((r) => r.status === 'pending').length
 
   return (
-    <section>
+    <section className={isCoordinator ? 'p-coord-management' : undefined}>
       <header className="p-section-heading">
         <div>
-          <h1>{isAdmin ? 'Centro de administración' : isCoordinator ? 'Coordinación académica y cursos' : 'Gestión de mis cursos'}</h1>
+          <h1>{isAdmin ? 'Centro de administración' : isCoordinator ? 'Gestión de cursos' : 'Gestión de mis cursos'}</h1>
           <p>
             {isAdmin
               ? 'Controla catálogo, periodos, bloques académicos y aprueba solicitudes emitiendo credenciales.'
               : isCoordinator
-                ? 'Crea cursos, define horarios y método de evaluación, asigna docentes y supervisa periodos y bloques.'
+                ? 'Crea cursos, asigna docentes y organiza horarios y evaluaciones.'
                 : 'Consulta tus cursos asignados y actualiza fechas de evaluación.'}
           </p>
         </div>
@@ -259,7 +269,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
           <span className="p-sr-only">Buscar</span>
           <input
             type="search"
-            placeholder="Buscar por nombre, curso o bloque"
+            placeholder={isCoordinator ? 'Buscar por nombre o código' : 'Buscar por nombre, curso o bloque'}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -309,10 +319,10 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                   </label>
                 </div>
                 <div className="p-form-grid-3">
-                  <label htmlFor="course-group">
+                  {!isCoordinator && <label htmlFor="course-group">
                     Bloque
-                    <input id="course-group" required name="group" defaultValue={course?.group ?? 'Ing. de Sistemas · Ciclo III'} />
-                  </label>
+                    <input id="course-group" required name="group" defaultValue={course?.group ?? defaultCourseGroup} />
+                  </label>}
                   <label htmlFor="course-teacher">
                     Docente asignado
                     <select id="course-teacher" name="teacher" defaultValue={course?.teacherId ?? ''} required={!course}>
@@ -320,20 +330,20 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                       {instructors.map((instructor) => <option key={instructor.id} value={instructor.id}>{instructor.name}</option>)}
                     </select>
                   </label>
-                  <label htmlFor="course-period">
+                  {!isCoordinator && <label htmlFor="course-period">
                     Periodo
                     <select
                       id="course-period"
                       name="period"
-                      defaultValue={course?.period ?? periods[0]?.id ?? '2026-II'}
+                      defaultValue={course?.period ?? defaultCoursePeriod}
                     >
-                      {(periods.length ? periods : [{ id: '2026-II', name: '2026-II' }]).map((p) => (
+                      {(periods.length ? periods : [{ id: fallbackCoursePeriod, name: fallbackCoursePeriod }]).map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.id}
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </label>}
                 </div>
                 <div className="p-form-grid-3">
                   <label htmlFor="course-start">
@@ -349,7 +359,8 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                     <input id="course-eval-date" type="date" name="nextEvaluationDate" defaultValue={course?.nextEvaluationDate ?? dateKey()} />
                   </label>
                 </div>
-                <div className="p-form-grid-3">
+                <ClassTimeFields summary={course?.scheduleSummary} />
+                <div className="p-form-row-compact-lead">
                   <label htmlFor="course-duration">
                     Duración (semanas)
                     <input
@@ -360,10 +371,6 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                       name="durationWeeks"
                       defaultValue={course?.durationWeeks ?? 16}
                     />
-                  </label>
-                  <label htmlFor="course-schedule">
-                    Horario de clases
-                    <input id="course-schedule" name="scheduleSummary" defaultValue={course?.scheduleSummary ?? 'Mar y Jue · 09:00 - 11:15'} />
                   </label>
                   <label htmlFor="course-eval-method">
                     Método de evaluación sugerido
@@ -416,7 +423,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
 
       {tab === 'students' && (
         <div className="p-filter-row">
-          <label className="p-heading-control">
+          {!isCoordinator && <label className="p-heading-control">
             <span>Bloque</span>
             <select value={block} onChange={(event) => setBlock(event.target.value)}>
               {blocks.map((item) => (
@@ -425,7 +432,7 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
           <span className="p-badge">
             {students.length} {students.length === 1 ? 'estudiante' : 'estudiantes'}
           </span>
@@ -461,6 +468,16 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
           <div className="p-actions-row">
             <button type="submit" className="p-button p-button-primary">
               Guardar periodo
+            </button>
+            <button
+              type="button"
+              className="p-button"
+              onClick={() => {
+                setAddingPeriod(false)
+                setEditingPeriodId(undefined)
+              }}
+            >
+              Cancelar
             </button>
           </div>
         </form>
@@ -572,8 +589,8 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
         <div className="p-card p-roster">
           {courses.map((item) => {
             const attRows = workspace.attendance.filter((a) => a.courseId === item.id)
-            const attPresent = attRows.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-            const avgAtt = attRows.length ? `${Math.round((attPresent / attRows.length) * 100)}%` : 'sin datos'
+            const rate = courseAttendanceRate(attRows)
+            const avgAtt = rate !== null ? `${rate}%` : 'sin datos'
             return (
               <div className="p-person" key={item.id}>
                 <span className={`p-kind-icon p-${item.color}`}>
@@ -581,16 +598,19 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
                 </span>
                 <div className="p-list-copy">
                   <strong>
-                    {item.name} <span className="p-badge tone-soft-accent">{item.period ?? '2026-II'}</span>{' '}
+                    {item.name}{' '}
+                    {!isCoordinator && <span className="p-badge tone-soft-accent">{item.period ?? fallbackCoursePeriod}</span>}{' '}
                     <span className="p-badge">Asistencia {avgAtt}</span>
                   </strong>
                   <small>
-                    {item.group} · {item.teacher} ·{' '}
+                    {isCoordinator ? <><code className="p-coord-code">{item.id}</code> · </> : `${item.group} · `}
+                    {item.teacher} ·{' '}
                     {item.startDate ? `${formatDate(item.startDate)} → ${formatDate(item.endDate ?? item.startDate)}` : 'Fechas por definir'}
                     {item.nextEvaluationDate ? ` · Evaluación: ${formatDate(item.nextEvaluationDate)}` : ''}
                   </small>
                 </div>
-                <button type="button" className="p-button p-button-short" onClick={() => setEditing(item.id)}>
+                <button type="button" className="p-button p-button-short p-coord-edit" aria-label={isCoordinator ? `Editar ${item.name}` : undefined} onClick={() => setEditing(item.id)}>
+                  {isCoordinator && <Pencil size={15} aria-hidden="true" />}
                   {canCreateCourse ? 'Editar' : 'Fecha evaluación'}
                 </button>
                 {isAdmin && (
@@ -623,11 +643,11 @@ export function ManageView({ user, workspace, commit, notify }: ManageViewProps)
               <div className="p-list-copy">
                 <strong>{item.name}</strong>
                 <small>
-                  {item.group}
+                  {isCoordinator ? <code className="p-coord-code">{item.id}</code> : item.group}
                   {item.email ? ` · ${item.email}` : ''}
                 </small>
               </div>
-              <span className="p-badge">Bloque asignado</span>
+              {!isCoordinator && <span className="p-badge">Bloque asignado</span>}
             </div>
           ))}
           {!students.length && (

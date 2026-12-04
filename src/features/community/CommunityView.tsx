@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Compass, MessageSquare, Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { LoadingMark } from '../../components/ui/LoadingMark'
 import { canManageCommunity, communityService } from '../../services/community/communityService'
 import type { DemoUser } from '../../types/auth'
@@ -144,18 +144,6 @@ export function CommunityView({ user, workspace, section, onNavigateSection, not
         </button>}
       </div>
     </header>
-    {user.role === 'coordinator' && (
-      <nav className="coord-community-tabs" aria-label="Vistas de comunidad">
-        <button type="button" aria-current={discover ? 'page' : undefined}
-          onClick={() => { if (!discover) onNavigateSection('community-discover') }}>
-          <Compass size={17} aria-hidden="true" /> Buscar comunidad
-        </button>
-        <button type="button" aria-current={!discover ? 'page' : undefined}
-          onClick={() => { if (discover) onNavigateSection('community-mine') }}>
-          <MessageSquare size={17} aria-hidden="true" /> Mi comunidad
-        </button>
-      </nav>
-    )}
     {error && <p className="p-warning" role="alert">{error}</p>}
     {discover && draft && <form className="p-card p-form" key={existing?.id ?? 'new'} onSubmit={saveGroup}>
       <h2>{existing ? 'Editar grupo' : 'Crear grupo'}</h2>

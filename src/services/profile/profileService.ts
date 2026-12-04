@@ -138,17 +138,29 @@ function mapRowToProfile(
   }
 }
 
+function seedProfileForUser(user: DemoUser): UserProfileDetails {
+  const seed = fallbackDirectory.find((item) => item.id === user.id)
+  if (!seed) return defaultProfileFromUser(user)
+  return {
+    ...seed,
+    socialLinks: { ...seed.socialLinks },
+    publicActivities: [...seed.publicActivities],
+    activeCourseIds: [...seed.activeCourseIds],
+    completedCourseIds: [...seed.completedCourseIds],
+  }
+}
+
 export const profileService = {
   async loadProfile(user: DemoUser): Promise<UserProfileDetails> {
     const cached = localStore.getJson<UserProfileDetails>(`${PROFILE_CACHE_PREFIX}${user.id}`)
     const supabase = env.hasSupabase ? getSupabaseClient() : null
-    if (!supabase) return cached ?? defaultProfileFromUser(user)
+    if (!supabase) return cached ?? seedProfileForUser(user)
 
     const [profRes, enrRes] = await Promise.all([
       supabase.from('profiles').select(profileColumns).eq('id', user.id).maybeSingle(),
       supabase.from('course_enrollments').select('course_id, student_id, status, certified_at').eq('student_id', user.id),
     ])
-    if (profRes.error || !profRes.data) return cached ?? defaultProfileFromUser(user)
+    if (profRes.error || !profRes.data) return cached ?? seedProfileForUser(user)
 
     const profile = mapRowToProfile(
       { ...profRes.data, email: user.email },
@@ -176,6 +188,11 @@ export const profileService = {
       if (error) throw new Error('No se pudo guardar tu perfil en el campus.')
     }
     localStore.setJson(`${PROFILE_CACHE_PREFIX}${profile.id}`, profile)
+    if (!supabase && profile.role === 'student') {
+      const baseDirectory = localStore.getJson<UserProfileDetails[]>(DIRECTORY_CACHE_KEY) ?? fallbackDirectory
+      const rest = baseDirectory.filter((item) => item.id !== profile.id)
+      localStore.setJson(DIRECTORY_CACHE_KEY, [profile, ...rest])
+    }
     return profile
   },
 
@@ -188,10 +205,32 @@ export const profileService = {
     await supabase.from('profiles').update(payload).eq('id', userId)
   },
 
+  async loadPreferences(userId: string): Promise<{ theme?: string; language?: string } | null> {
+    const supabase = env.hasSupabase ? getSupabaseClient() : null
+    if (!supabase) return null
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('preferred_theme, preferred_language')
+      .eq('id', userId)
+      .maybeSingle()
+    if (error || !data) return null
+    return {
+      theme: typeof data.preferred_theme === 'string' && data.preferred_theme ? data.preferred_theme : undefined,
+      language: typeof data.preferred_language === 'string' && data.preferred_language ? data.preferred_language : undefined,
+    }
+  },
+
   async loadPublicDirectory(): Promise<UserProfileDetails[]> {
     const cached = localStore.getJson<UserProfileDetails[]>(DIRECTORY_CACHE_KEY)
     const supabase = env.hasSupabase ? getSupabaseClient() : null
-    if (!supabase) return cached ?? fallbackDirectory
+    if (!supabase) {
+      const list = cached ?? fallbackDirectory
+      const savedStudent = localStore.getJson<UserProfileDetails>(`${PROFILE_CACHE_PREFIX}student`)
+      const merged = savedStudent
+        ? [savedStudent, ...list.filter((item) => item.id !== savedStudent.id)]
+        : list
+      return merged.filter((item) => item.isProfilePublic !== false)
+    }
 
     const [profRes, enrRes] = await Promise.all([
       supabase

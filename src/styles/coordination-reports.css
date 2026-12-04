@@ -1,0 +1,91 @@
+.cr-report {
+  --cr-series-0: var(--accent-soft-ink);
+  --cr-series-1: var(--accent-fill);
+  --cr-series-2: var(--text-primary);
+  --cr-series-3: var(--text-muted);
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cr-report > .p-section-heading { margin: 0; }
+.cr-export-button { min-block-size: 2.75rem; border-radius: .65rem; }
+.cr-export { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.5rem; padding: 1rem; border: 1px solid var(--p-line); border-radius: 14px; background: var(--p-paper); }
+.cr-export[hidden] { display: none; }
+.cr-export fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.cr-export legend { padding: 0; margin-block-end: .35rem; font-weight: 700; }
+.cr-export .p-checkbox-row { min-block-size: 2rem; }
+.cr-export-actions { display: grid; align-content: start; gap: .65rem; min-inline-size: 0; }
+.cr-export-actions button { justify-self: start; }
+.cr-export-actions small, .cr-note, .cr-empty, .cr-bars figcaption { color: var(--p-muted); font-size: .875rem; margin: 0; }
+.cr-index { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; border-block-end: 1px solid var(--p-line); }
+.cr-index a { display: inline-flex; align-items: center; min-block-size: 2.5rem; color: var(--accent-soft-ink); font-size: .84rem; font-weight: 650; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+.cr-index a:hover { text-decoration: underline; }
+.cr-section { display: grid; gap: .875rem; min-inline-size: 0; padding: clamp(.85rem, 1.8vw, 1.15rem); border: 1px solid var(--p-line); border-radius: 14px; background: var(--p-paper); scroll-margin-block-start: 4rem; }
+.cr-section-heading { display: flex; gap: .5rem; align-items: baseline; justify-content: space-between; }
+.cr-section-heading h2 { font-size: 1.05rem; line-height: 1.3; margin: 0; }
+.cr-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; margin: 0; }
+.cr-metrics > div { border-block-end: 1px solid var(--p-line); padding-block: .3rem .65rem; }
+.cr-metrics dt { color: var(--p-muted); font-size: .82rem; }
+.cr-metrics dd { font-size: 1.35rem; font-weight: 700; margin: .15rem 0 0; }
+.cr-bars, .cr-ring { margin: 0; min-inline-size: 0; }
+.cr-bars ul, .cr-legend { margin: 0; padding: 0; list-style: none; }
+.cr-bars li + li { border-block-start: 1px solid var(--p-line); }
+.cr-bars figcaption { margin-block-start: .5rem; }
+.cr-plot-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 4fr) minmax(5rem, 1fr); gap: .75rem; align-items: center; font-size: .84rem; }
+.cr-plot-row > strong { text-align: end; }
+.cr-plot-axis > span { grid-column: 2; display: block; position: relative; block-size: 1.25rem; }
+.cr-plot-axis > span > span { position: absolute; transform: translateX(-50%); color: var(--p-muted); font-size: .75rem; }
+.cr-plot-axis > span > span:first-child { transform: none; }
+.cr-plot-axis > span > span:last-child { transform: translateX(-100%); }
+.cr-course-label { padding-block: .35rem; overflow-wrap: anywhere; }
+.cr-course-label code { display: block; color: var(--p-muted); font-size: .75rem; }
+.cr-plot-row svg { display: block; inline-size: 100%; block-size: 2.6rem; }
+.cr-gridline, .cr-reference { stroke: var(--p-line); vector-effect: non-scaling-stroke; }
+.cr-reference { stroke: var(--p-ink); stroke-dasharray: 4 3; }
+.cr-series-0 { --cr-color: var(--cr-series-0); }
+.cr-series-1 { --cr-color: var(--cr-series-1); }
+.cr-series-2 { --cr-color: var(--cr-series-2); }
+.cr-series-3 { --cr-color: var(--cr-series-3); }
+.cr-plot-row rect { fill: var(--cr-color); }
+.cr-attendance { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.cr-ring { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(7rem, 1fr); gap: .55rem; align-items: center; }
+.cr-ring figcaption { grid-column: 1 / -1; font-weight: 650; font-size: .84rem; }
+.cr-ring svg { inline-size: min(100%, 8rem); }
+.cr-ring circle { fill: none; stroke-width: 14px; stroke: var(--cr-color, var(--surface-l3)); }
+.cr-ring text { fill: var(--p-ink); font-size: 1.2rem; font-weight: 700; }
+.cr-ring .cr-ring-caption { fill: var(--p-muted); font-size: .53rem; font-weight: 500; }
+.cr-legend { display: grid; gap: .3rem; }
+.cr-legend li { display: flex; gap: .35rem; align-items: center; font-size: .78rem; }
+.cr-legend li > span:first-child { inline-size: .55rem; block-size: .55rem; flex: none; border-radius: .15rem; background: var(--cr-color); }
+.cr-legend li > strong { margin-inline-start: auto; }
+.cr-legend-inline { display: flex; flex-wrap: wrap; gap: 1rem; }
+.cr-table-wrap { overflow-x: auto; min-inline-size: 0; }
+.cr-table-wrap:focus-visible { outline: 2px solid var(--accent-soft-ink); outline-offset: 2px; }
+.cr-table { border-collapse: collapse; inline-size: 100%; text-align: start; font-size: .82rem; }
+.cr-table :is(th, td) { text-align: start; padding: .55rem .65rem; border-block-end: 1px solid var(--p-line); }
+.cr-table thead { background: var(--surface-l2); }
+.cr-table tbody th { font-weight: 650; overflow-wrap: anywhere; }
+.cr-print-output { display: none; }
+@media (max-width: 850px) {
+  .cr-attendance { grid-template-columns: minmax(0, 1fr); }
+  .cr-ring { max-inline-size: 21rem; }
+}
+@media (max-width: 620px) {
+  .cr-export { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .cr-plot-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: .25rem .5rem; }
+  .cr-plot-axis > span, .cr-plot-row svg { grid-column: 1 / -1; }
+  .cr-plot-row svg { grid-row: 2; block-size: 1.75rem; }
+  .cr-plot-row > strong { grid-row: 1; grid-column: 2; max-inline-size: 8rem; }
+}
+@media print {
+  body:has(> .cr-print-output) > :not(.cr-print-output) { display: none !important; }
+  .cr-print-output { display: block; color: #111; background: #fff; padding: 0; }
+  .cr-print-output h1 { font-size: 18pt; margin-block: 0 12pt; }
+  .cr-print-output h2 { font-size: 12pt; margin-block: 10pt 5pt; break-after: avoid; }
+  .cr-print-output .cr-table-wrap { overflow: visible; }
+  .cr-print-output .cr-table { font-size: 9pt; }
+  .cr-print-output .cr-table thead { display: table-header-group; background: transparent; }
+  .cr-print-output .cr-table tr { break-inside: avoid; }
+  .cr-print-output .cr-table :is(th, td) { padding: 4pt; border-block-end: 1px solid #bbb; }
+}

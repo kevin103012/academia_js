@@ -51,7 +51,7 @@ export function LessonVideoStage({ lesson, courseName, watched, canLearn, onMark
       {media?.type === 'youtube' ? (
         <div className="l-video-embed">
           <iframe src={media.embed} title={topic} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen"
-            referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            referrerPolicy="strict-origin-when-cross-origin" />
         </div>
       ) : media?.type === 'file' ? (
         <video key={media.original} className="l-video-native" controls preload="metadata" src={media.original}

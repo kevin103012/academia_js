@@ -9,8 +9,8 @@ import { attendanceRate, courseAnalytics, loadEnrollmentTotals, type EnrollmentT
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 })
 const display = (value: number | null) => value === null ? 'Sin datos' : number.format(value)
 
-type ReportBlock = { id: string; title: string; head: string[]; rows: (string | number)[][] }
-type ReportFormat = 'csv' | 'json' | 'html'
+export type ReportBlock = { id: string; title: string; head: string[]; rows: (string | number)[][] }
+export type ReportFormat = 'csv' | 'json' | 'html'
 
 function escapeHtml(value: string | number) {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -18,7 +18,7 @@ function escapeHtml(value: string | number) {
   }[character] ?? character))
 }
 
-function exportReport(format: ReportFormat, blocks: ReportBlock[]) {
+export function exportReport(format: ReportFormat, blocks: ReportBlock[]) {
   if (format === 'csv') {
     downloadCsv('junior-sparks-reporte.csv', blocks.flatMap((block) => [[block.title], block.head, ...block.rows, []]))
     return
@@ -57,41 +57,7 @@ function ReportChart({ title, rows, maximum, suffix }: {
   </section>
 }
 
-function CourseComparison({ stats, enrollmentReady }: {
-  stats: ReturnType<typeof courseAnalytics>
-  enrollmentReady: boolean
-}) {
-  return <div className="coord-report-comparison">
-    <table>
-      <caption>Comparación por curso</caption>
-      <thead>
-        <tr>
-          <th scope="col">Curso</th>
-          <th scope="col">Matrículas</th>
-          <th scope="col">Nota / 20</th>
-          <th scope="col">Asistencia</th>
-        </tr>
-      </thead>
-      <tbody>
-        {stats.map((row) => (
-          <tr key={row.course.id}>
-            <th scope="row">{row.course.name}<small>{row.course.group}</small></th>
-            <td>{enrollmentReady ? display(row.enrolled) : 'No disponible'}</td>
-            <td>{display(row.average)}</td>
-            <td>{row.attendance === null ? 'Sin datos' : display(row.attendance) + '%'}</td>
-          </tr>
-        ))}
-        {stats.length === 0 && <tr><td colSpan={4}>Sin cursos en esta selección.</td></tr>}
-      </tbody>
-    </table>
-  </div>
-}
-
-export function ReportsView({ workspace, compact = false, compareCourses = false }: {
-  workspace: Workspace
-  compact?: boolean
-  compareCourses?: boolean
-}) {
+export function ReportsView({ workspace, compact = false }: { workspace: Workspace; compact?: boolean }) {
   const [enrollments, setEnrollments] = useState<Record<string, EnrollmentTotal>>({})
   const [enrollmentStatus, setEnrollmentStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [period, setPeriod] = useState('')
@@ -180,9 +146,7 @@ export function ReportsView({ workspace, compact = false, compareCourses = false
     </dl>
     {!env.hasSupabase && <p className="p-meta">Las matrículas de demostración corresponden a este navegador.</p>}
     {enrollmentStatus === 'error' && <p className="p-warning" role="status">No se pudieron consultar las matrículas. Las notas y la asistencia siguen disponibles.</p>}
-    {compareCourses && !compact ? (
-      <CourseComparison stats={stats} enrollmentReady={enrollmentStatus === 'ready'} />
-    ) : <div className="p-report-charts">
+    <div className="p-report-charts">
       <ReportChart title="Matrículas por curso" maximum={Math.max(1, top[0]?.enrolled ?? 0)} rows={top.slice(0, compact ? 3 : 10).map((row) => ({
         id: row.course.id, label: row.course.name, value: enrollmentStatus === 'ready' ? row.enrolled : null,
       }))} />
@@ -192,7 +156,7 @@ export function ReportsView({ workspace, compact = false, compareCourses = false
       <ReportChart title="Asistencia por curso" maximum={100} suffix="%" rows={stats.filter((row) => !compact || row.attendance !== null).slice(0, compact ? 3 : undefined).map((row) => ({
         id: row.course.id, label: row.course.name, value: row.attendance,
       }))} />
-    </div>}
+    </div>
     {!compact && <section className="p-report-audit">
       <h2>Historial reciente</h2>
       {workspace.audit.slice(0, 12).map((item) => <div className="p-audit-row" key={item.id}>

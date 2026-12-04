@@ -1,0 +1,65 @@
+.p-coord-management {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.p-coord-management :is(.p-section-heading, .p-tabs, .p-manage-bar, .p-filter-row, .p-form) {
+  margin-block: 0;
+}
+
+.p-coord-management .p-tabs { width: min(100%, 20rem); }
+.p-coord-management .p-tabs .segment-control__option { min-block-size: 2.75rem; }
+
+.p-coord-management .p-manage-bar { align-items: stretch; gap: .75rem; }
+.p-coord-management .p-search {
+  flex: 1 1 15rem;
+  width: auto;
+  max-inline-size: 28rem;
+  min-block-size: 2.75rem;
+  border-radius: .65rem;
+  padding-inline: .8rem;
+  gap: .55rem;
+  color: var(--p-muted);
+}
+
+.p-coord-management :is(.p-manage-bar, .p-actions-row) > .p-button {
+  min-block-size: 2.75rem;
+  border-radius: .65rem;
+  padding-inline: .95rem;
+}
+
+.p-coord-management .p-person { gap: .8rem; padding: .85rem 1rem; }
+.p-coord-management .p-person > :is(.p-kind-icon, .p-avatar) {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+.p-coord-management .p-list-copy strong { font-size: .95rem; line-height: 1.35; }
+.p-coord-management .p-list-copy strong .p-badge { margin-inline-start: .25rem; }
+.p-coord-management .p-list-copy small { margin-block-start: .35rem; line-height: 1.5; }
+
+.p-coord-management .p-coord-code {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--accent-soft-ink);
+  overflow-wrap: anywhere;
+}
+
+.p-coord-management .p-coord-edit {
+  min-block-size: 2.75rem;
+  padding-inline: .75rem;
+  border-radius: .65rem;
+  white-space: nowrap;
+}
+
+.p-coord-management .p-form { padding: clamp(.85rem, 2vw, 1.25rem); }
+.p-coord-management .p-form h2 { padding-block-end: .65rem; border-block-end: 1px solid var(--p-line); }
+.p-coord-management .p-form-grid-3:has(> label[for='course-teacher']) { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 620px) {
+  .p-coord-management .p-search { max-inline-size: none; }
+  .p-coord-management .p-person { align-items: flex-start; gap: .6rem; padding: .75rem; }
+  .p-coord-management .p-person > :is(.p-kind-icon, .p-avatar) { inline-size: 2rem; block-size: 2rem; }
+  .p-coord-management .p-list-copy strong .p-badge { margin: .25rem 0 0; }
+  .p-coord-management .p-coord-edit { padding-inline: .55rem; }
+}

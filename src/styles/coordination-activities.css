@@ -1,0 +1,40 @@
+.act-coordination .p-section-heading { gap: .75rem 1rem; }
+.act-coordination .p-heading-actions { flex-wrap: wrap; }
+.act-coordination :is(.p-heading-actions, .p-actions-row) .p-button,
+.act-coordination .p-activity-edit { min-block-size: 2.65rem; padding-inline: .85rem; border-radius: .65rem; }
+.act-coordination .p-list-action { min-block-size: 4.35rem; padding: .8rem 1rem; gap: .7rem; }
+.act-coordination .p-list-action > .p-kind-icon { inline-size: 2.5rem; block-size: 2.5rem; }
+.act-coordination .p-list-copy strong { font-size: .95rem; line-height: 1.3; }
+.act-coordination .p-list-copy small { margin-block-start: .3rem; line-height: 1.4; }
+.act-coordination .p-list-action[aria-pressed='true'] .act-arrow { color: var(--accent-ink); background: var(--accent-fill); }
+.act-coordination .act-arrow { display: grid; flex: none; place-items: center; inline-size: 1.85rem; block-size: 1.85rem; border: 1px solid var(--p-line); border-radius: 50%; color: var(--accent-soft-ink); background: var(--surface-l2); }
+.act-coordination .p-list-action:hover .act-arrow { border-color: var(--accent-soft-border); }
+.act-code { color: var(--accent-soft-ink); font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.act-course .p-activity-layout { grid-template-columns: minmax(14rem, .8fr) minmax(0, 1.2fr); gap: .9rem; }
+.act-course .p-activity-detail { min-inline-size: 0; padding: clamp(.9rem, 2vw, 1.25rem); }
+.act-course .p-card-head h2, .act-course .p-activity-detail h2 { overflow-wrap: anywhere; }
+.act-course .p-activity-placeholder { border-style: dashed; }
+.act-course .p-activity-edit { margin-block-start: .7rem; }
+
+.act-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
+.act-field-wide { grid-column: 1 / -1; }
+.act-fields small, .act-guide-fields :is(p, small) { color: var(--p-muted); font-size: .8rem; font-weight: 400; }
+.act-guide-fields { display: grid; gap: .5rem; border: 1px solid var(--p-line); border-radius: .75rem; padding: .75rem; margin: 0; min-inline-size: 0; background: var(--surface-l2); }
+.act-guide-fields legend { padding-inline: .33rem; font-size: .875rem; font-weight: 700; }
+.act-guide-fields legend svg { display: inline; vertical-align: -.2em; color: var(--accent-soft-ink); }
+.act-guide-fields input[type='file'] { min-inline-size: 0; max-inline-size: 100%; }
+.act-current-guide { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; margin: 0; overflow-wrap: anywhere; }
+.act-deadlines { display: flex; align-items: center; gap: .35rem .8rem; flex-wrap: wrap; margin-block-start: .55rem; }
+.act-deadlines .p-meta { margin: 0; }
+.act-guide-download { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: .7rem; margin-block-start: .8rem; border: 1px solid var(--p-line); border-radius: .75rem; background: var(--surface-l2); }
+.act-guide-download > svg { color: var(--accent-soft-ink); flex: none; }
+.act-guide-download > div { flex: 1 1 7rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.act-guide-download small { display: block; color: var(--p-muted); }
+.act-guide-download > a { text-decoration: none; }
+
+@media (max-width: 900px) { .act-course .p-activity-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 530px) {
+  .act-coordination .p-list-action { gap: .5rem; padding-inline: .65rem; }
+  .act-coordination .p-list-action > .p-badge { white-space: normal; text-align: center; }
+  .act-fields { grid-template-columns: minmax(0, 1fr); }
+}

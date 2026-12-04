@@ -23,14 +23,13 @@ interface SettingsViewProps {
 
 type SettingsTab = 'profile' | 'appearance' | 'language'
 
-const settingsTabs = [
-  { value: 'profile' as const, label: 'Perfil público', icon: <UserRound size={16} aria-hidden="true" /> },
-  { value: 'appearance' as const, label: 'Apariencia', icon: <Palette size={16} aria-hidden="true" /> },
-  { value: 'language' as const, label: 'Idioma', icon: <Globe size={16} aria-hidden="true" /> },
-]
-
 export function SettingsView({ user, workspace, notify }: SettingsViewProps) {
   const { t } = useCampusLanguage()
+  const settingsTabs = [
+    { value: 'profile' as const, label: t.settingsTabs.profile, icon: <UserRound size={16} aria-hidden="true" /> },
+    { value: 'appearance' as const, label: t.settingsTabs.appearance, icon: <Palette size={16} aria-hidden="true" /> },
+    { value: 'language' as const, label: t.settingsTabs.language, icon: <Globe size={16} aria-hidden="true" /> },
+  ]
   const [tab, setTab] = useState<SettingsTab>('profile')
   const [activePalette, setActivePalette] = useState<CampusPaletteId>(() => themeService.getPalette())
   const [customThemes, setCustomThemes] = useState<CustomThemeRecord[]>(() => themeService.getCustomThemes())
@@ -122,7 +121,7 @@ export function SettingsView({ user, workspace, notify }: SettingsViewProps) {
     emitLanguageChange(languageId)
     setActiveLanguage(languageId)
     void profileService.savePreferences(user.id, { language: languageId })
-    notify(`Idioma configurado en ${label}.`)
+    notify(t.languageSaved(label))
   }
 
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
@@ -139,12 +138,7 @@ export function SettingsView({ user, workspace, notify }: SettingsViewProps) {
     try {
       await profileService.saveProfile(nextProfile)
       setProfile(nextProfile)
-      setDirectory((prev) => {
-        const withoutSelf = prev.filter((item) => item.id !== nextProfile.id)
-        return nextProfile.isProfilePublic && nextProfile.role === 'student'
-          ? [nextProfile, ...withoutSelf]
-          : withoutSelf
-      })
+      setDirectory(await profileService.loadPublicDirectory())
       notify('Cambios del perfil guardados.')
     } catch (error) {
       notify(error instanceof Error ? error.message : 'No se pudo guardar el perfil.')
@@ -231,7 +225,7 @@ export function SettingsView({ user, workspace, notify }: SettingsViewProps) {
                 <input
                   id="profile-activities"
                   name="publicActivities"
-                  placeholder="Hackathon ESP32, Club de Álgebra Lineal"
+                  placeholder="Ej. Hackathon ESP32, Club IA"
                   value={activitiesInput}
                   onChange={(e) => setActivitiesInput(e.target.value)}
                 />
@@ -381,8 +375,13 @@ export function SettingsView({ user, workspace, notify }: SettingsViewProps) {
 
             <div className="p-dir-grid">
               {filteredDirectory.map((person) => {
-                const peerActiveCourses = workspace.courses.filter((c) => person.activeCourseIds.includes(c.id))
-                const peerCompletedCourses = workspace.courses.filter((c) => person.completedCourseIds.includes(c.id))
+                const useLiveDemoProgress = !env.hasSupabase && person.id === 'student'
+                const peerActiveCourses = useLiveDemoProgress
+                  ? workspace.courses.filter((c) => workspace.progress[c.id]?.enrolled && !workspace.progress[c.id]?.certifiedAt)
+                  : workspace.courses.filter((c) => person.activeCourseIds.includes(c.id))
+                const peerCompletedCourses = useLiveDemoProgress
+                  ? workspace.courses.filter((c) => workspace.progress[c.id]?.certifiedAt)
+                  : workspace.courses.filter((c) => person.completedCourseIds.includes(c.id))
                 return (
                   <article className="p-card p-dir-card" key={person.id}>
                     <div className="p-dir-head">
@@ -448,8 +447,8 @@ export function SettingsView({ user, workspace, notify }: SettingsViewProps) {
         <div className="p-theme-section">
           <div className="p-manage-bar">
             <div className="p-theme-section-head">
-              <h2>Apariencia del campus</h2>
-              <p>Incluye Original, Zafiro, Porcelana, GTA VI Vice, Minecraft Voxel y Tokyo Night.</p>
+              <h2>{t.appearanceTitle}</h2>
+              <p>{t.appearanceLead}</p>
             </div>
             {canAddThemes && (
               <button type="button" className="p-button p-button-primary" onClick={() => setAddingTheme(!addingTheme)}>

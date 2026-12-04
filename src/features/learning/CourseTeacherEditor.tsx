@@ -9,6 +9,7 @@ interface CourseTeacherEditorProps {
   course: Course
   material: CourseMaterial
   commit?: Commit
+  canEditLessons?: boolean
   onMaterialUpdated: (next: CourseMaterial) => void
   notify: (message: string) => void
 }
@@ -17,6 +18,7 @@ export function CourseTeacherEditor({
   course,
   material,
   commit,
+  canEditLessons = true,
   onMaterialUpdated,
   notify,
 }: CourseTeacherEditorProps) {
@@ -99,6 +101,7 @@ export function CourseTeacherEditor({
 
   async function handleSaveLesson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!canEditLessons) return
     if (!title.trim() || !summary.trim()) return
     if (exercises.some((exercise) => !exercise.question.trim() || exercise.options.some((option) => !option.trim()) ||
       new Set(exercise.options.map((option) => option.trim().toLocaleLowerCase('es'))).size !== exercise.options.length)) {
@@ -168,6 +171,8 @@ export function CourseTeacherEditor({
     setExercises((current) => current.map((exercise) => exercise.id === id ? { ...exercise, ...change } : exercise))
   }
 
+  const LessonFields = canEditLessons ? 'div' : 'fieldset'
+
   return (
     <div className="l-teacher-editor">
       <form className="p-card p-form" onSubmit={handleSaveEvaluation}>
@@ -215,15 +220,16 @@ export function CourseTeacherEditor({
                   Lección {idx + 1}: {item.title}
                 </option>
               ))}
-              <option value="new">+ Nueva lección</option>
+              {canEditLessons && <option value="new">+ Nueva lección</option>}
             </select>
-            <button type="button" className="p-button" onClick={() => loadLessonIntoForm('new')}>
+            {canEditLessons && <button type="button" className="p-button" onClick={() => loadLessonIntoForm('new')}>
               <Plus size={15} aria-hidden="true" /> Nueva lección
-            </button>
+            </button>}
           </div>
         </div>
 
-        <div className="p-form-workbench">
+        {!canEditLessons && <p className="p-meta">Puedes consultar las lecciones. Tu perfil no tiene permiso para guardarlas en este entorno.</p>}
+        <LessonFields className="p-form-workbench" disabled={canEditLessons ? undefined : true}>
           <div className="p-form-col">
             <div className="p-form-row-asymmetric">
               <label htmlFor="ed-lesson-title">
@@ -362,7 +368,7 @@ export function CourseTeacherEditor({
               }}><Plus size={15} aria-hidden="true" /> Añadir pregunta</button>}
             </div>
           </div>
-        </div>
+        </LessonFields>
       </form>
     </div>
   )

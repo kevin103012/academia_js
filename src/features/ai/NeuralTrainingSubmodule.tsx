@@ -10,6 +10,7 @@ import {
   Sparkles,
   StepForward,
   TrendingDown,
+  Upload,
 } from 'lucide-react'
 import { aiDomains } from '../../data/aiSeed'
 import { aiOutputFormats, parseTrainingSource, trainingSourceFor } from '../../data/aiTrainingSources'
@@ -18,6 +19,9 @@ import type { AiControlState, AiDomainId, AiOutputFormat, AiTrainingSource, Neur
 interface NeuralTrainingSubmoduleProps {
   state: AiControlState
   activeLayer?: NeuronLayerId
+  activeNeuronId?: string
+  animationSpeed: 0.5 | 1 | 2
+  onChangeAnimationSpeed: (speed: 0.5 | 1 | 2) => void
   onChangeSource: (source?: AiTrainingSource) => void
   onChangeOutputFormat: (format: AiOutputFormat) => void
   onChangeDomain: (domain: AiDomainId) => void
@@ -74,6 +78,9 @@ function buildLossCurvePoints(values: number[], width: number, height: number, m
 export function NeuralTrainingSubmodule({
   state,
   activeLayer,
+  activeNeuronId,
+  animationSpeed,
+  onChangeAnimationSpeed,
   onChangeSource,
   onChangeOutputFormat,
   onChangeDomain,
@@ -215,6 +222,14 @@ export function NeuralTrainingSubmodule({
               {String(state.currentEpoch).padStart(2, '0')} / {state.hyperparams.targetEpochs}
             </strong>
           </div>
+          <label className="ai-speed-control">
+            <span>Velocidad</span>
+            <select value={animationSpeed} onChange={(event) => onChangeAnimationSpeed(Number(event.target.value) as 0.5 | 1 | 2)}>
+              <option value={0.5}>0.5×</option>
+              <option value={1}>1×</option>
+              <option value={2}>2×</option>
+            </select>
+          </label>
         </div>
 
         <div className="ai-playground-params">
@@ -303,7 +318,7 @@ export function NeuralTrainingSubmodule({
           <div className="ai-canvas-toolbar">
             <div>
               <h2 id="ai-topology-heading">Topología neuronal interactiva · {activeDomainMeta.shortLabel}</h2>
-              <p>Grosor de sinapsis proporcional al peso. Haz clic en una neurona para encenderla o podarla.</p>
+              <p>Grosor de sinapsis proporcional al peso. El entrenamiento avanza fila por fila; haz clic en una neurona para encenderla o podarla.</p>
             </div>
             <div className="ai-toolbar-actions">
               <button
@@ -365,6 +380,7 @@ export function NeuralTrainingSubmodule({
                     key={node.id}
                     className="ai-node-group"
                     data-flowing={node.enabled && node.layer === activeLayer ? true : undefined}
+                    data-active-row={node.id === activeNeuronId ? true : undefined}
                     role="button"
                     tabIndex={0}
                     aria-label={`${node.label}, ${node.enabled ? 'activa' : 'apagada'}`}
@@ -419,6 +435,7 @@ export function NeuralTrainingSubmodule({
                     className={`ai-node-pill ${node.enabled ? 'tone-soft-accent' : 'tone-pill'}`}
                     aria-pressed={node.enabled}
                     data-selected={selectedNeuron?.id === node.id}
+                    data-active-row={node.id === activeNeuronId ? true : undefined}
                     onClick={() => handleNodeInteraction(node)}
                   >
                     <span>{node.label}</span>
@@ -499,9 +516,11 @@ export function NeuralTrainingSubmodule({
                   onChange={(event) => onChangeModelName(event.target.value)}
                 />
               </label>
-              <label>
+              <label className="ai-file-field" htmlFor="ai-examples-file">
                 Archivo de ejemplos (JSON)
                 <input
+                  id="ai-examples-file"
+                  className="p-sr-only"
                   type="file"
                   accept=".json,application/json"
                   onChange={(event) => {
@@ -510,6 +529,10 @@ export function NeuralTrainingSubmodule({
                     void importSource(file)
                   }}
                 />
+                <span className="ai-file-trigger">
+                  <Upload size={14} aria-hidden="true" />
+                  <span>{state.trainingSource ? state.trainingSource.label : 'Subir archivo JSON'}</span>
+                </span>
               </label>
               <label>
                 Formato de salida
@@ -532,7 +555,9 @@ export function NeuralTrainingSubmodule({
               {sourceError && <small role="alert">{sourceError}</small>}
             </div>
             <p className="p-meta" role="status">
-              {activeLayer ? `Simulación · capa ${layerMeta.find((layer) => layer.id === activeLayer)?.short}` : 'Laboratorio de simulación'}
+              {activeLayer
+                ? `Simulación · capa ${layerMeta.find((layer) => layer.id === activeLayer)?.short} · fila ${Math.max(1, state.neurons.filter((node) => node.layer === activeLayer).findIndex((node) => node.id === activeNeuronId) + 1)}`
+                : 'Laboratorio de simulación'}
             </p>
             <button
               type="button"

@@ -18,13 +18,17 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { completedLessonCount, courseMaterial, isOrientation, learningService, passingScore } from '../../services'
+import { env } from '../../config/env'
 import type { DemoUser } from '../../types/auth'
 import type { CourseMaterial, LearningEntry } from '../../types/learning'
 import { courseCategories, type Commit, type Course, type Workspace } from '../../types/workspace'
+import { courseAttendanceRate } from '../../utils/attendance'
 import { dateKey, formatDate } from '../../utils/date'
 import { teachesCourse } from '../../utils/campusAccess'
 import { CourseAssessment, type Attempt } from './CourseAssessment'
 import { CourseAttendancePanel } from './CourseAttendancePanel'
+import { CourseAttendance } from '../management/CourseAttendance'
+import { courseDetailCapabilities } from './courseDetailAccess'
 import { CourseTeacherEditor } from './CourseTeacherEditor'
 import { LessonVideoStage } from './LessonVideoStage'
 import { LessonWorkbench } from './LessonWorkbench'
@@ -77,7 +81,8 @@ export function CourseDetail({
   const lessonDone = entry.lessons.includes(lesson.id)
   const videoWatched = Boolean(entry.watchedVideos?.includes(lesson.id))
   const Icon = courseIcon(course.id)
-  const canEditContent = Boolean(user && (user.role === 'admin' || teachesCourse(user, course)))
+  const isCoordinator = user?.role === 'coordinator'
+  const access = courseDetailCapabilities(user?.role, Boolean(user && teachesCourse(user, course)), env.useMocks)
 
   useEffect(() => {
     let active = true
@@ -113,7 +118,12 @@ export function CourseDetail({
   }
 
   function completeLesson() {
-    if (!canLearn || !entry.enrolled || lessonDone || !videoWatched) return
+    if (!canLearn || !entry.enrolled || lessonDone) return
+    if (!videoWatched) {
+      notify('Primero marca como visto el video del Paso 1 para completar la lección.')
+      heading.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
     onProgress({ ...entry, lessons: [...entry.lessons, lesson.id] })
     notify('Lección completada. Tu avance se guardó.')
   }
@@ -135,8 +145,7 @@ export function CourseDetail({
   const totalMinutes = lessons.reduce((total, item) => total + item.minutes, 0)
   const categoryLabel = courseCategories.find((c) => c.id === course.category)?.shortLabel
   const courseAtt = (workspace?.attendance ?? []).filter((a) => a.courseId === course.id)
-  const attPresent = courseAtt.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-  const avgAttendance = courseAtt.length ? Math.round((attPresent / courseAtt.length) * 100) : 100
+  const avgAttendance = courseAttendanceRate(courseAtt)
 
   const contentHeading =
     section === 'syllabus'
@@ -152,7 +161,7 @@ export function CourseDetail({
               : 'Tu certificado'
 
   return (
-    <section className="learn-root" aria-labelledby="learn-course-heading">
+    <section className={`learn-root${isCoordinator ? ' learn-coordinator learn-coordinator-detail' : ''}`} aria-labelledby="learn-course-heading">
       <header className="learn-detail-header">
         <button type="button" className="learn-back" onClick={onBack}>
           <ChevronRight aria-hidden="true" size={16} /> Catálogo
@@ -162,10 +171,17 @@ export function CourseDetail({
         </span>
         <div>
           <h1 id="learn-course-heading">{course.name}</h1>
-          <p>
+          {isCoordinator ? <>
+            <p>{course.description}</p>
+            <p className="learn-coordinator-meta">
+              <span>Código <code className="learn-coordinator-code">{course.id}</code></span>
+              {categoryLabel && <span>{categoryLabel}</span>}
+              {course.teacher && <span>{course.teacher}</span>}
+            </p>
+          </> : <p>
             {categoryLabel && <>{categoryLabel} · </>}
             {course.description} · {course.group} · {course.teacher}
-          </p>
+          </p>}
         </div>
 
         <div className="learn-step-pills" role="navigation" aria-label="Secciones del curso">
@@ -185,7 +201,7 @@ export function CourseDetail({
               <ClipboardCheck size={14} aria-hidden="true" /> Asistencia
             </button>
           )}
-          {canEditContent && (
+          {access.evaluation && (
             <button
               type="button"
               className={`ai-mini-btn ${section === 'editor' ? 'tone-accent' : 'tone-pill'}`}
@@ -208,11 +224,12 @@ export function CourseDetail({
         </div>
       </header>
 
-      {section === 'editor' && canEditContent ? (
-        <CourseTeacherEditor
+      {section === 'editor' && access.evaluation ? (
+        <><CourseTeacherEditor
           course={course}
           material={material}
           commit={commit}
+          canEditLessons={access.lessons}
           onMaterialUpdated={(next) => {
             setMaterial(next)
             if (!next.lessons.some((l) => l.id === lessonId) && next.lessons[0]) {
@@ -220,10 +237,12 @@ export function CourseDetail({
             }
           }}
           notify={notify}
-        />
+        /></>
       ) : section === 'attendance' && workspace && user && commit ? (
         <div className="learn-panel">
-          <CourseAttendancePanel course={course} user={user} workspace={workspace} commit={commit} notify={notify} />
+          {isCoordinator || access.attendance
+            ? <CourseAttendance embedded coordination={isCoordinator} readOnly={!access.attendance} course={course} workspace={workspace} commit={commit} onBack={onBack} />
+            : <CourseAttendancePanel course={course} user={user} workspace={workspace} commit={commit} notify={notify} />}
         </div>
       ) : section === 'lesson' ? (
         <div className="l-lesson-stack">
@@ -333,9 +352,16 @@ export function CourseDetail({
                   Ver plan de estudio
                 </button>
                 {canLearn && !lessonDone && (
-                  <button className="learn-action" type="button" onClick={completeLesson}>
+                  <button
+                    className="learn-action"
+                    type="button"
+                    onClick={completeLesson}
+                  >
                     <Check aria-hidden="true" size={16} /> Marcar como completada
                   </button>
+                )}
+                {canLearn && !lessonDone && !videoWatched && (
+                  <p className="p-meta">Mira el video del Paso 1 y márcalo como visto para registrar la lección.</p>
                 )}
                 {lessonIndex < lessons.length - 1 && (!canLearn || lessonDone) && (
                   <button
@@ -380,7 +406,7 @@ export function CourseDetail({
                     <strong>
                       {course.startDate && course.endDate
                         ? `${formatDate(course.startDate)} — ${formatDate(course.endDate)}`
-                        : 'Periodo 2026-II'}
+                        : isCoordinator ? 'Por confirmar' : 'Periodo 2026-II'}
                     </strong>
                   </div>
                   <div>
@@ -406,7 +432,7 @@ export function CourseDetail({
                   <div>
                     <span>Promedio de asistencia</span>
                     <strong>
-                      <UsersRound size={13} aria-hidden="true" /> {avgAttendance}%
+                      <UsersRound size={13} aria-hidden="true" /> {avgAttendance !== null ? `${avgAttendance}%` : 'Sin datos'}
                     </strong>
                   </div>
                 </div>
@@ -516,7 +542,9 @@ export function CourseDetail({
               <p>
                 {canLearn
                   ? 'Revisa las fechas de clases, el horario y el método de evaluación arriba, luego matricúlate para iniciar con los videos y ejercicios.'
-                  : 'Revisa el plan de estudio, la asistencia promedio del grupo o edita las lecciones y evaluaciones del curso.'}
+                  : isCoordinator
+                    ? 'Consulta el plan de estudio y la asistencia del curso, y actualiza la evaluación.'
+                    : 'Revisa el plan de estudio, la asistencia promedio del grupo o edita las lecciones y evaluaciones del curso.'}
               </p>
             )}
             {canLearn && !entry.enrolled && (
@@ -524,14 +552,14 @@ export function CourseDetail({
                 Matricularme en este curso
               </button>
             )}
-            {canEditContent && (
+            {access.evaluation && (
               <div className="learn-summary-actions">
                 <button className="learn-action" type="button" onClick={() => setSection('editor')}>
-                  <Edit3 size={16} aria-hidden="true" /> Editar lecciones y fecha
+                  <Edit3 size={16} aria-hidden="true" /> {access.lessons ? 'Editar lecciones y fecha' : 'Editar fecha y método'}
                 </button>
                 {workspace && (
                   <button className="learn-action learn-action-outline" type="button" onClick={() => setSection('attendance')}>
-                    <CalendarDays size={16} aria-hidden="true" /> Registrar asistencia
+                    <CalendarDays size={16} aria-hidden="true" /> {access.attendance ? 'Registrar asistencia' : 'Ver asistencia'}
                   </button>
                 )}
               </div>

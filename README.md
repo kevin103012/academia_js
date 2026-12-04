@@ -53,7 +53,7 @@ Select a profile on the sign-in page to prefill its credentials. All four accoun
 | --- | --- |
 | Estudiante | `estudiante@juniorssparks.example` |
 | Docente | `docente@juniorssparks.example` |
-| Coordinador | `coordinacion@juniorssparks.example` |
+| Coordinación | `coordinacion@juniorssparks.example` |
 | Administración | `admin@juniorssparks.example` |
 
 The demo access request appears in the administration view. Approving a demo request shows a temporary credential in the same browser. Campus messages in the demo are also shared among the demo profiles on that browser. A deployed copy needs a static host with a single-page-app fallback to `index.html`.

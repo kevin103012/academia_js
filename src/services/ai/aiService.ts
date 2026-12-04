@@ -28,7 +28,13 @@ function readModelSource(value: string | null) {
 }
 
 function readOutputFormat(value: unknown): AiOutputFormat | undefined {
-  return typeof value === 'string' && Object.hasOwn(aiOutputFormats, value) ? value as AiOutputFormat : undefined
+  if (typeof value !== 'string') return undefined
+  if (Object.hasOwn(aiOutputFormats, value)) return value as AiOutputFormat
+  const normalized = value.trim().toLocaleLowerCase('es')
+  if (normalized === 'explicación') return 'explanation'
+  if (normalized === 'explicación paso a paso' || normalized === 'guía paso a paso') return 'guided-steps'
+  if (normalized === 'json estructurado') return 'json'
+  return undefined
 }
 
 function isValidAiState(candidate: Partial<AiControlState> | null): candidate is AiControlState {

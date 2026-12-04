@@ -1,5 +1,6 @@
 import type { DemoRole } from './auth'
 import type { LearningProgress } from './learning'
+import type { MessageAttachment } from './messaging'
 
 export type CourseCategoryId = 'matematica' | 'hardware' | 'frameworks' | 'algoritmos'
 
@@ -26,6 +27,16 @@ export type Course = {
   evaluationMethod?: string
   scheduleSummary?: string
   nextEvaluationDate?: string
+  /** Días en que se dicta clase; de aquí salen los días en que toca asistir. */
+  schedule?: ClassSchedule
+}
+
+/** Horario semanal de un curso. weekdays usa Date.getDay(): 0 = domingo … 6 = sábado. */
+export type ClassSchedule = {
+  weekdays: number[]
+  /** Primer y último día del ciclo (AAAA-MM-DD). */
+  startDate: string
+  endDate: string
 }
 
 export type Activity = {
@@ -34,6 +45,8 @@ export type Activity = {
   title: string
   instructions: string
   due: string
+  closesOn?: string
+  guide?: MessageAttachment
   activityType?: 'practica' | 'laboratorio' | 'evaluacion' | 'proyecto'
 }
 
@@ -78,6 +91,10 @@ export type CalendarEvent = {
   targetCourseId?: string
   targetBlock?: string
   targetRole?: DemoRole
+  /** Quiere crear el evento (solo eventos nuevos). */
+  createdById?: string
+  /** Destinatarios citados (solo audiencia 'invited'). */
+  participantIds?: string[]
 }
 
 export const attendanceStatuses = ['Presente', 'Tardanza', 'Ausente', 'Justificada'] as const

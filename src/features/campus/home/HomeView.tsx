@@ -37,9 +37,10 @@ interface HomeViewProps {
   user: DemoUser
   workspace: Workspace
   navigate: CampusNavigate
+  overviewOnly?: boolean
 }
 
-export function HomeView({ user, workspace, navigate }: HomeViewProps) {
+export function HomeView({ user, workspace, navigate, overviewOnly = false }: HomeViewProps) {
   const [community, setCommunity] = useState<CommunityState>({ groups: [], activeGroupId: '' })
   const { t } = useCampusLanguage()
 
@@ -57,7 +58,6 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
   }, [user])
 
   const student = user.role === 'student'
-  const coordinator = user.role === 'coordinator'
   const enrollment = workspace.courses.filter((course) => workspace.progress[course.id]?.enrolled)
   const certificates = enrollment.filter((course) => workspace.progress[course.id]?.certifiedAt).length
   const minutes = enrollment.reduce(
@@ -109,20 +109,6 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
         { icon: Megaphone, number: visibleNotices(user, workspace).length, label: 'Avisos visibles' },
       ]
 
-  const statLine = (
-    <dl className="p-stats">
-      {stats.map(({ icon: Icon, number, label }) => (
-        <div key={label}>
-          <span className="p-stat-icon">
-            <Icon size={18} aria-hidden="true" />
-          </span>
-          <dt>{label}</dt>
-          <dd>{number}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-
   return (
     <section className="p-dashboard">
       <header className="p-section-heading p-welcome">
@@ -133,9 +119,7 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
           <p>
             {student
               ? 'Retoma tu laboratorio interactivo o participa en tus grupos de Comunidad.'
-              : coordinator
-                ? 'Consulta los indicadores del campus y organiza el seguimiento académico.'
-                : 'Supervisa categorías, entregas académicas y grupos de comunidad.'}
+              : 'Supervisa categorías, entregas académicas y grupos de comunidad.'}
           </p>
         </div>
         <span className="p-today">
@@ -143,26 +127,8 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
         </span>
       </header>
 
-      {coordinator && statLine}
       <div className="p-dashboard-hero">
-        {coordinator ? (
-          <section className="coord-priority" aria-labelledby="coord-priority-title">
-            <h2 id="coord-priority-title">Seguimiento académico</h2>
-            <p>{toReview === 0
-              ? 'No hay entregas pendientes de revisión.'
-              : toReview === 1
-                ? 'Hay 1 entrega pendiente de revisión.'
-                : `Hay ${toReview} entregas pendientes de revisión.`}</p>
-            <div className="coord-priority-actions">
-              <button type="button" className="p-button p-button-primary" onClick={() => navigate('activities')}>
-                <ClipboardList size={17} aria-hidden="true" /> Revisar actividades
-              </button>
-              <button type="button" className="p-button" onClick={() => navigate('reports')}>
-                Ver reportes <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </section>
-        ) : <div className="p-feature theme-dark">
+        <div className="p-feature theme-dark">
           <div className="p-feature-copy">
             <span className="p-feature-icon">{student ? <BookOpen size={20} /> : <ActivityIcon size={20} />}</span>
             <h2>
@@ -191,7 +157,7 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
           <div className="p-feature-art" aria-hidden="true">
             <Network strokeWidth={1.15} />
           </div>
-        </div>}
+        </div>
 
         <div className="p-card p-next">
           <div className="p-card-head">
@@ -218,7 +184,17 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
         </div>
       </div>
 
-      {!coordinator && statLine}
+      <dl className="p-stats">
+        {stats.map(({ icon: Icon, number, label }) => (
+          <div key={label}>
+            <span className="p-stat-icon">
+              <Icon size={18} aria-hidden="true" />
+            </span>
+            <dt>{label}</dt>
+            <dd>{number}</dd>
+          </div>
+        ))}
+      </dl>
 
       <article className="p-card p-community-spotlight" aria-labelledby="dash-community-heading">
         <div className="p-card-head">
@@ -266,7 +242,7 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
         )}
       </article>
 
-      <div className="p-dashboard-grid">
+      {!overviewOnly && <div className="p-dashboard-grid">
         <section className="p-dashboard-section">
           <div className="p-card-head">
             <h2>Avance por categoría tecnológica</h2>
@@ -334,7 +310,7 @@ export function HomeView({ user, workspace, navigate }: HomeViewProps) {
             ))}
           </div>
         </section>
-      </div>
+      </div>}
     </section>
   )
 }
