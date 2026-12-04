@@ -2,6 +2,7 @@ import { CalendarDays, CheckCircle2, ClipboardCheck, UsersRound } from 'lucide-r
 import { useState } from 'react'
 import type { DemoUser } from '../../types/auth'
 import { attendanceStatuses, type AttendanceStatus, type Commit, type Course, type Workspace } from '../../types/workspace'
+import { courseAttendanceRate } from '../../utils/attendance'
 import { dateKey, formatDate } from '../../utils/date'
 import { initials } from '../../utils/text'
 import { courseRoster, teachesCourse } from '../../utils/campusAccess'
@@ -28,8 +29,8 @@ export function CourseAttendancePanel({
 
   const effectiveRecords = workspace.attendance.filter((a) => a.courseId === course.id)
 
-  const attendedCount = effectiveRecords.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-  const courseAverage = effectiveRecords.length ? Math.round((attendedCount / effectiveRecords.length) * 100) + '%' : 'Sin datos'
+  const courseRate = courseAttendanceRate(effectiveRecords)
+  const courseAverage = courseRate !== null ? `${courseRate}%` : 'Sin datos'
 
   function setStatus(studentId: string, studentName: string, status: AttendanceStatus) {
     if (!canEdit) return
@@ -49,8 +50,8 @@ export function CourseAttendancePanel({
     const myRecords = effectiveRecords
       .filter((a) => a.studentId === user.id)
       .sort((a, b) => b.date.localeCompare(a.date))
-    const myPresent = myRecords.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-    const myRate = myRecords.length ? Math.round((myPresent / myRecords.length) * 100) + '% asistencia' : 'Sin registros'
+    const myComputedRate = courseAttendanceRate(myRecords)
+    const myRate = myComputedRate !== null ? `${myComputedRate}% asistencia` : 'Sin registros'
 
     return (
       <div className="l-attendance-panel">
@@ -123,12 +124,8 @@ export function CourseAttendancePanel({
             (a) => a.courseId === course.id && a.studentId === student.id && a.date === selectedDate,
           )
           const studentCourseRows = effectiveRecords.filter((a) => a.studentId === student.id)
-          const studentPresent = studentCourseRows.filter(
-            (a) => a.status === 'Presente' || a.status === 'Justificada',
-          ).length
-          const studentRate = studentCourseRows.length
-            ? `${Math.round((studentPresent / studentCourseRows.length) * 100)}%`
-            : 'Sin registro'
+          const studentComputedRate = courseAttendanceRate(studentCourseRows)
+          const studentRate = studentComputedRate !== null ? `${studentComputedRate}%` : 'Sin registro'
 
           return (
             <div className="l-attendance-row" key={student.id}>

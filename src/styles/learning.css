@@ -346,7 +346,8 @@
 .learn-exercise h3 { display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; }
 .learn-exercise h3 svg { color: var(--accent-soft-ink); }
 .learn-exercise p { margin-top: 0.3rem; line-height: 1.45; font-size: 0.88rem; }
-.learn-lesson-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem }
+.learn-lesson-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem }
+.learn-lesson-actions > .p-meta { flex-basis: 100%; margin-top: 2px }
 
 .learn-step-pills { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .learn-step-tab {

@@ -21,6 +21,7 @@ import { completedLessonCount, courseMaterial, isOrientation, learningService, p
 import type { DemoUser } from '../../types/auth'
 import type { CourseMaterial, LearningEntry } from '../../types/learning'
 import { courseCategories, type Commit, type Course, type Workspace } from '../../types/workspace'
+import { courseAttendanceRate } from '../../utils/attendance'
 import { dateKey, formatDate } from '../../utils/date'
 import { teachesCourse } from '../../utils/campusAccess'
 import { CourseAssessment, type Attempt } from './CourseAssessment'
@@ -114,7 +115,12 @@ export function CourseDetail({
   }
 
   function completeLesson() {
-    if (!canLearn || !entry.enrolled || lessonDone || !videoWatched) return
+    if (!canLearn || !entry.enrolled || lessonDone) return
+    if (!videoWatched) {
+      notify('Primero marca como visto el video del Paso 1 para completar la lección.')
+      heading.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
     onProgress({ ...entry, lessons: [...entry.lessons, lesson.id] })
     notify('Lección completada. Tu avance se guardó.')
   }
@@ -136,8 +142,7 @@ export function CourseDetail({
   const totalMinutes = lessons.reduce((total, item) => total + item.minutes, 0)
   const categoryLabel = courseCategories.find((c) => c.id === course.category)?.shortLabel
   const courseAtt = (workspace?.attendance ?? []).filter((a) => a.courseId === course.id)
-  const attPresent = courseAtt.filter((a) => a.status === 'Presente' || a.status === 'Justificada').length
-  const avgAttendance = courseAtt.length ? Math.round((attPresent / courseAtt.length) * 100) : 100
+  const avgAttendance = courseAttendanceRate(courseAtt)
 
   const contentHeading =
     section === 'syllabus'
@@ -224,7 +229,7 @@ export function CourseDetail({
         /></>
       ) : section === 'attendance' && workspace && user && commit ? (
         <div className="learn-panel">
-          {canEditContent ? (<CourseAttendance course={course} workspace={workspace} commit={commit} onBack={onBack} />) : (<CourseAttendancePanel course={course} user={user} workspace={workspace} commit={commit} notify={notify} />)}
+          {canEditContent ? (<CourseAttendance embedded course={course} workspace={workspace} commit={commit} onBack={onBack} />) : (<CourseAttendancePanel course={course} user={user} workspace={workspace} commit={commit} notify={notify} />)}
         </div>
       ) : section === 'lesson' ? (
         <div className="l-lesson-stack">
@@ -334,9 +339,16 @@ export function CourseDetail({
                   Ver plan de estudio
                 </button>
                 {canLearn && !lessonDone && (
-                  <button className="learn-action" type="button" onClick={completeLesson}>
+                  <button
+                    className="learn-action"
+                    type="button"
+                    onClick={completeLesson}
+                  >
                     <Check aria-hidden="true" size={16} /> Marcar como completada
                   </button>
+                )}
+                {canLearn && !lessonDone && !videoWatched && (
+                  <p className="p-meta">Mira el video del Paso 1 y márcalo como visto para registrar la lección.</p>
                 )}
                 {lessonIndex < lessons.length - 1 && (!canLearn || lessonDone) && (
                   <button
@@ -407,7 +419,7 @@ export function CourseDetail({
                   <div>
                     <span>Promedio de asistencia</span>
                     <strong>
-                      <UsersRound size={13} aria-hidden="true" /> {avgAttendance}%
+                      <UsersRound size={13} aria-hidden="true" /> {avgAttendance !== null ? `${avgAttendance}%` : 'Sin datos'}
                     </strong>
                   </div>
                 </div>
