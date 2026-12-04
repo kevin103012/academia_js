@@ -59,6 +59,8 @@ export const themeService = {
     const cached = this.getCustomThemes()
     const supabase = env.hasSupabase ? getSupabaseClient() : null
     if (!supabase) return cached
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return cached
 
     const { data, error } = await supabase.from('custom_themes').select('*').eq('is_active', true)
     if (error || !data) return cached

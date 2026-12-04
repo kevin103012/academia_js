@@ -9,8 +9,9 @@ import { useInboxUnread } from '../../../hooks/useInboxUnread'
 import { useUnreadMessages } from '../../../hooks/useUnreadMessages'
 import { useWorkspace } from '../../../hooks/useWorkspace'
 import { paths } from '../../../routes/paths'
+import { profileService, themeService } from '../../../services'
 import type { LearningEntry } from '../../../types/learning'
-import { useCampusLanguage } from '../../../utils/i18n'
+import { emitLanguageChange, useCampusLanguage } from '../../../utils/i18n'
 import { visibleNotices } from '../../../utils/campusAccess'
 import { ActivityView } from '../../activities/ActivityView'
 import { AiControlView } from '../../ai/AiControlView'
@@ -65,6 +66,27 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
     return () => window.removeEventListener('keydown', dismiss)
   }, [menuOpen])
 
+  useEffect(() => {
+    if (!env.hasSupabase || !user) return
+    let active = true
+    Promise.all([
+      themeService.loadCustomThemes(),
+      profileService.loadPreferences(user.id),
+    ])
+      .then(([, prefs]) => {
+        if (!active || !prefs) return
+        if (prefs.theme) themeService.setPalette(prefs.theme)
+        if (prefs.language === 'es' || prefs.language === 'en' || prefs.language === 'pt') {
+          themeService.setLanguage(prefs.language)
+          emitLanguageChange(prefs.language)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [user])
+
   if (!user) return null
   if (loadError) return <main className="campus-loading">
     <div className="p-empty">
@@ -84,6 +106,13 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
   const views = viewsByRole[user.role] ?? [homeView]
   const navTree = navTreeByRole[user.role] ?? [{ kind: 'item', item: homeView }]
   const currentView = views.find((view) => view.id === page) ?? homeView
+  const navLabel = (id: string, fallback: string) =>
+    id === 'manage' && user.role !== 'admin' ? t.nav.manageCourses : (t.nav[id] ?? fallback)
+  const breadcrumbGroup = currentView.id.startsWith('ai-')
+    ? t.nav['ai-group']
+    : currentView.id.startsWith('community-')
+      ? t.nav['community-group']
+      : currentView.groupLabel
 
   function navigate(next: CampusPageId, courseId?: string) {
     if (!views.some((view) => view.id === next)) return
@@ -115,6 +144,7 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
   }
 
   function saveProgress(courseId: string, entry: LearningEntry) {
+    if (!user) return
     const name = workspace.courses.find((course) => course.id === courseId)?.name ?? 'un curso'
     const before = workspace.progress[courseId]
     const description =
@@ -123,10 +153,21 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
         : !before?.enrolled
           ? 'Se matriculó en '
           : 'Actualizó su progreso en '
-    commit(description + name, (current) => ({
-      ...current,
-      progress: { ...current.progress, [courseId]: entry },
-    }))
+    commit(description + name, (current) => {
+      const shouldUpdateRoster = user.role === 'student' && entry.enrolled && (Boolean(current.courseRoster) || env.hasSupabase)
+      const existingRoster = current.courseRoster?.[courseId] ?? []
+      const nextRoster = shouldUpdateRoster
+        ? {
+            ...(current.courseRoster ?? {}),
+            [courseId]: existingRoster.includes(user.id) ? existingRoster : [...existingRoster, user.id],
+          }
+        : current.courseRoster
+      return {
+        ...current,
+        progress: { ...current.progress, [courseId]: entry },
+        courseRoster: nextRoster,
+      }
+    })
   }
 
   const sharedProps = { user, workspace, commit }
@@ -210,7 +251,7 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
                   onClick={() => navigate(id)}
                 >
                   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{t.nav[id] ?? label}</span>
+                  <span>{navLabel(id, label)}</span>
                   {id === 'messages' && unreadMessages > 0 && <span className="p-badge tone-soft-accent p-nav-badge">{unreadMessages > 99 ? '99+' : unreadMessages}<span className="p-sr-only"> mensajes sin leer</span></span>}
                   {id === 'messages' && unreadInbox > 0 && <span className="p-count-warn">{unreadInbox > 99 ? '99+' : unreadInbox}<span className="p-sr-only"> sin leer en incidencias y urgentes</span></span>}
                 </button>
@@ -281,14 +322,14 @@ export function CampusShell({ notice, onNotify }: CampusShellProps) {
               {menuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
             <span>{t.workspaceBreadcrumb}</span>
-            {currentView.groupLabel && (
+            {breadcrumbGroup && (
               <>
                 <span className="p-breadcrumb-line" aria-hidden="true" />
-                <span>{currentView.groupLabel}</span>
+                <span>{breadcrumbGroup}</span>
               </>
             )}
             <span className="p-breadcrumb-line" aria-hidden="true" />
-            <strong>{t.nav[currentView.id] ?? currentView.fullLabel ?? currentView.label}</strong>
+            <strong>{navLabel(currentView.id, currentView.fullLabel ?? currentView.label)}</strong>
           </div>
           <div className="p-top-actions">
             <button className="p-icon-button p-notification" aria-label="Ver avisos" onClick={() => navigate('notices')}>
