@@ -26,10 +26,11 @@ export function RecipientSearch({ contacts, groups, onSelect, onSelectGroup, foc
 
   // Cada palabra buscada debe aparecer en el nombre, correo, rol o curso. Los grupos van primero.
   const terms = normalizeSearchText(query).split(/\s+/).filter(Boolean)
-  const matches: Option[] = !terms.length ? [] : [
+  const matches: Option[] = [
     ...groups
       .filter((group) => {
         if (filter === 'teacher') return false
+        if (!terms.length) return true
         const text = normalizeSearchText(`${group.label} ${group.description} grupo`)
         return terms.every((term) => text.includes(term))
       })
@@ -37,13 +38,14 @@ export function RecipientSearch({ contacts, groups, onSelect, onSelectGroup, foc
     ...contacts
       .filter((contact) => {
         if (filter !== 'all' && contact.role !== filter) return false
+        if (!terms.length) return true
         const text = normalizeSearchText(
           [contact.name, contact.email ?? '', roleLabels[contact.role], ...contact.courseNames].join(' '),
         )
         return terms.every((term) => text.includes(term))
       })
       .map((contact): Option => ({ kind: 'person', contact })),
-  ]
+  ].slice(0, 20)
   const active = Math.min(highlight, matches.length - 1)
 
   useEffect(() => {

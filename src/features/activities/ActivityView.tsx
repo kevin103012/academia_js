@@ -2,6 +2,7 @@ import { BookOpen, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { DemoUser } from '../../types/auth'
 import type { Commit, Course, Workspace } from '../../types/workspace'
+import { teachesCourse } from '../../utils/campusAccess'
 import { belongsToCourse } from '../../utils/roster'
 import { CourseActivities } from './CourseActivities'
 
@@ -17,7 +18,7 @@ export function ActivityView({ user, workspace, commit }: ActivityViewProps) {
   const teacher = user.role === 'teacher'
   // El docente ve los cursos a su cargo; el alumno, los suyos; coordinación y administración, todos.
   const courses = workspace.courses.filter((course) => {
-    if (teacher) return course.teacher === user.name
+    if (teacher) return teachesCourse(user, course)
     if (student) {
       return belongsToCourse(workspace, course, {
         id: user.id,

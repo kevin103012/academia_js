@@ -10,6 +10,7 @@ import {
   Sparkles,
   StepForward,
   TrendingDown,
+  Upload,
 } from 'lucide-react'
 import { aiDomains } from '../../data/aiSeed'
 import { aiOutputFormats, parseTrainingSource, trainingSourceFor } from '../../data/aiTrainingSources'
@@ -515,9 +516,11 @@ export function NeuralTrainingSubmodule({
                   onChange={(event) => onChangeModelName(event.target.value)}
                 />
               </label>
-              <label>
+              <label className="ai-file-field" htmlFor="ai-examples-file">
                 Archivo de ejemplos (JSON)
                 <input
+                  id="ai-examples-file"
+                  className="p-sr-only"
                   type="file"
                   accept=".json,application/json"
                   onChange={(event) => {
@@ -526,6 +529,10 @@ export function NeuralTrainingSubmodule({
                     void importSource(file)
                   }}
                 />
+                <span className="ai-file-trigger">
+                  <Upload size={14} aria-hidden="true" />
+                  <span>{state.trainingSource ? state.trainingSource.label : 'Subir archivo JSON'}</span>
+                </span>
               </label>
               <label>
                 Formato de salida

@@ -26,26 +26,30 @@ export function ActivityForm({ heading, submitLabel, initial, onSave, onCancel }
   return (
     <form className="p-form p-form-plain" onSubmit={submit}>
       <h2>{heading}</h2>
-      <label>
-        Título
-        <input name="title" required maxLength={100} defaultValue={initial?.title} />
-      </label>
-      <label>
-        Fecha de entrega
-        <input name="due" type="date" defaultValue={initial?.due ?? dateKey()} required />
-      </label>
-      <label>
+      <div className="p-form-row-asymmetric">
+        <label htmlFor="act-title">
+          Título
+          <input id="act-title" name="title" required maxLength={100} defaultValue={initial?.title} />
+        </label>
+        <label htmlFor="act-due">
+          Fecha de entrega
+          <input id="act-due" name="due" type="date" defaultValue={initial?.due ?? dateKey()} required />
+        </label>
+      </div>
+      <label htmlFor="act-instructions">
         Indicaciones
-        <textarea name="instructions" rows={4} required maxLength={2000} defaultValue={initial?.instructions} />
+        <textarea id="act-instructions" name="instructions" rows={4} required maxLength={2000} defaultValue={initial?.instructions} />
       </label>
-      <button className="p-button p-button-primary" type="submit">
-        {submitLabel}
-      </button>
-      {onCancel && (
-        <button className="p-button" type="button" onClick={onCancel}>
-          Cancelar
+      <div className="p-actions-row">
+        <button className="p-button p-button-primary" type="submit">
+          {submitLabel}
         </button>
-      )}
+        {onCancel && (
+          <button className="p-button" type="button" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
+      </div>
     </form>
   )
 }
